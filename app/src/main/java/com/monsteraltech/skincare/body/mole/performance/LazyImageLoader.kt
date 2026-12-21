@@ -140,7 +140,7 @@ class LazyImageLoader(private val context: Context, private val scope: Coroutine
     private fun isImageViewVisible(imageView: ImageView, recyclerView: RecyclerView): Boolean {
         val layoutManager = recyclerView.layoutManager ?: return false
         val viewHolder = recyclerView.findContainingViewHolder(imageView) ?: return false
-        val position = viewHolder.adapterPosition
+        val position = viewHolder.absoluteAdapterPosition
         if (position == RecyclerView.NO_POSITION) return false
         val firstVisible = when (layoutManager) {
             is androidx.recyclerview.widget.LinearLayoutManager -> layoutManager.findFirstVisibleItemPosition()

@@ -23,6 +23,8 @@ import com.monsteraltech.skincare.account.PasswordChangeActivity
 import com.monsteraltech.skincare.account.UserInfo
 import com.monsteraltech.skincare.backup.BackupActivity
 import com.monsteraltech.skincare.camera.guidance.ExperimentalCapturePreferences
+import com.monsteraltech.skincare.utils.InsetEdges
+import com.monsteraltech.skincare.utils.applySystemBarInsets
 import dagger.hilt.android.AndroidEntryPoint
 import com.monsteraltech.skincare.databinding.FragmentAccountBinding
 import com.monsteraltech.skincare.notifications.NotificationPermissionManager
@@ -50,6 +52,7 @@ class AccountFragment : Fragment() {
         savedInstanceState: Bundle?
     ): View {
         _binding = FragmentAccountBinding.inflate(inflater, container, false)
+        binding.root.applySystemBarInsets(padding = InsetEdges(top = true))
         return binding.root
     }
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {

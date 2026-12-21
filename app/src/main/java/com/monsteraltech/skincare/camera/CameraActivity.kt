@@ -1,5 +1,9 @@
 package com.monsteraltech.skincare.camera
 import android.Manifest
+import android.graphics.Color
+import android.view.View
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
 import com.monsteraltech.skincare.body.domain.BodyRegionId
 import com.monsteraltech.skincare.body.presentation.BodyRegionContract
 import android.content.Intent
@@ -36,7 +40,9 @@ import com.monsteraltech.skincare.camera.guidance.CaptureState
 import com.monsteraltech.skincare.camera.guidance.ExperimentalCapturePreferences
 import com.monsteraltech.skincare.camera.guidance.GuideState
 import com.monsteraltech.skincare.camera.guidance.SimplifiedGuidanceManager
+import com.monsteraltech.skincare.utils.InsetEdges
 import com.monsteraltech.skincare.utils.UIUtils
+import com.monsteraltech.skincare.utils.applySystemBarInsets
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.launch
@@ -86,6 +92,11 @@ class CameraActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // La preview siempre es oscura: iconos claros en las barras con cualquier tema.
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+        )
         setContentView(R.layout.activity_camera)
         bodyRegionId = BodyRegionContract.read(intent)
         targetMoleId =
@@ -162,6 +173,14 @@ class CameraActivity : AppCompatActivity() {
         lightingIndicatorText = findViewById(R.id.lighting_indicator_text)
         moleIndicator = findViewById(R.id.mole_detection_indicator)
         moleIndicatorText = findViewById(R.id.mole_detection_indicator_text)
+
+        // La preview ocupa toda la pantalla; los controles se separan de las barras del sistema.
+        findViewById<View>(R.id.quality_indicators_container)
+            .applySystemBarInsets(margin = InsetEdges(left = true, top = true))
+        guidanceMessageText.applySystemBarInsets(margin = InsetEdges.TOP_AND_HORIZONTAL)
+        captureStatusIndicator.applySystemBarInsets(margin = InsetEdges(top = true))
+        zoomControlsView.applySystemBarInsets(margin = InsetEdges.HORIZONTAL)
+        captureButton.applySystemBarInsets(margin = InsetEdges(bottom = true))
 
         guidanceOverlay = CaptureGuidanceOverlay(this)
         guidanceOverlay.updateConfig(guidanceConfig)

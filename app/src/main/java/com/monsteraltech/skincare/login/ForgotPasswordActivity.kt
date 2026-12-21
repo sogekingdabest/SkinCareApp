@@ -1,5 +1,6 @@
 package com.monsteraltech.skincare.login
 import android.app.ActivityOptions
+import androidx.activity.enableEdgeToEdge
 import android.content.Intent
 import android.os.Bundle
 import android.util.Pair
@@ -12,6 +13,7 @@ import androidx.activity.viewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.monsteraltech.skincare.utils.fitContentToSafeDrawing
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 import com.google.android.material.textfield.TextInputLayout
@@ -28,7 +30,9 @@ class ForgotPasswordActivity : AppCompatActivity() {
     private lateinit var loginTextView: TextView
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         setContentView(R.layout.activity_forgot_password)
+        fitContentToSafeDrawing()
         val initialEmail = intent.getStringExtra("password")
         logoImageView = findViewById(R.id.logoImageView)
         welcomeTextView = findViewById(R.id.welcomeTextView)

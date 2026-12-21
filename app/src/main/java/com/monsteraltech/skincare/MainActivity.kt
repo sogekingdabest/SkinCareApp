@@ -5,6 +5,7 @@ import android.util.Log
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
+import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.Lifecycle
@@ -12,6 +13,8 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.activity.viewModels
 import androidx.activity.OnBackPressedCallback
 import androidx.lifecycle.lifecycleScope
+import com.monsteraltech.skincare.utils.InsetEdges
+import com.monsteraltech.skincare.utils.applySystemBarInsets
 import dagger.hilt.android.AndroidEntryPoint
 import com.monsteraltech.skincare.account.AccountProfileRepository
 import com.monsteraltech.skincare.camera.CameraActivity
@@ -39,13 +42,29 @@ class MainActivity : AppCompatActivity() {
     private lateinit var disclaimerHelper: MedicalDisclaimerHelper
     private var isLoggingOut = false
     private var selectedTab = R.id.navigation_my_body
+    // Solo intercepta el gesto fuera de "Mi cuerpo": en la pestaña inicial el sistema
+    // gestiona el back predictivo (animación de vuelta al inicio).
+    private val returnToBodyTabCallback = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() {
+            binding.navigation.selectedItemId = R.id.navigation_my_body
+        }
+    }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val startTime = System.currentTimeMillis()
         Log.d("MainActivity", "Iniciando MainActivity con optimizaciones")
         initializeManagers()
         binding = ActivityMainBinding.inflate(layoutInflater)
+        enableEdgeToEdge()
         setContentView(binding.root)
+        // La barra de estado la reserva cada fragment, para que su barra superior se dibuje detrás.
+        binding.fragmentContainer.applySystemBarInsets(
+            padding = InsetEdges.HORIZONTAL,
+            margin = InsetEdges(bottom = true)
+        )
+        // Sustituye el padding automático de BottomNavigationView: la barra flotante se
+        // separa de la de navegación con margen y conserva su altura.
+        binding.navigation.applySystemBarInsets(margin = InsetEdges(left = true, right = true, bottom = true))
         lifecycleScope.launch {
             try {
                 themeManager.applyThemeFromUserSettings()
@@ -82,16 +101,7 @@ class MainActivity : AppCompatActivity() {
             ?: R.id.navigation_my_body
         binding.navigation.selectedItemId = selectedTab
         openTab(selectedTab)
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() {
-                if (selectedTab != R.id.navigation_my_body) {
-                    binding.navigation.selectedItemId = R.id.navigation_my_body
-                } else {
-                    isEnabled = false
-                    onBackPressedDispatcher.onBackPressed()
-                }
-            }
-        })
+        onBackPressedDispatcher.addCallback(this, returnToBodyTabCallback)
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch {
@@ -128,6 +138,7 @@ class MainActivity : AppCompatActivity() {
             setPrimaryNavigationFragment(selected)
         }.commitNow()
         selectedTab = itemId
+        returnToBodyTabCallback.isEnabled = itemId != R.id.navigation_my_body
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

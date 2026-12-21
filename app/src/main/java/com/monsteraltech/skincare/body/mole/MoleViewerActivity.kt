@@ -4,6 +4,7 @@ import android.os.Bundle
 import android.view.View
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
@@ -11,6 +12,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.google.android.material.slider.Slider
+import com.monsteraltech.skincare.utils.InsetEdges
+import com.monsteraltech.skincare.utils.applySystemBarInsets
+import com.monsteraltech.skincare.utils.extendIntoStatusBar
+import com.monsteraltech.skincare.utils.scrollAboveSystemBars
 import dagger.hilt.android.AndroidEntryPoint
 import com.monsteraltech.skincare.R
 import com.monsteraltech.skincare.body.mole.error.ErrorHandler
@@ -45,7 +50,11 @@ class MoleViewerActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityMoleViewerBinding.inflate(layoutInflater)
+        enableEdgeToEdge()
         setContentView(binding.root)
+        binding.root.applySystemBarInsets(padding = InsetEdges.HORIZONTAL)
+        binding.toolbar.extendIntoStatusBar()
+        binding.mainContent.scrollAboveSystemBars()
 
         args = MoleViewerArgs.fromIntent(intent)
         setupToolbar()
@@ -491,7 +500,7 @@ class MoleViewerActivity : AppCompatActivity() {
     }
 
     private fun formatDate(date: java.util.Date): String {
-        val formatter = SimpleDateFormat("dd/MM/yyyy", Locale("es", "ES"))
+        val formatter = SimpleDateFormat("dd/MM/yyyy", Locale.forLanguageTag("es-ES"))
         return formatter.format(date)
     }
 

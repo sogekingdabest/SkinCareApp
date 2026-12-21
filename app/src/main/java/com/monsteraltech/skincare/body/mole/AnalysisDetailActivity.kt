@@ -3,12 +3,17 @@ import android.content.Intent
 import android.os.Bundle
 import android.view.MenuItem
 import android.view.View
+import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.activity.viewModels
+import com.monsteraltech.skincare.utils.InsetEdges
+import com.monsteraltech.skincare.utils.applySystemBarInsets
+import com.monsteraltech.skincare.utils.extendIntoStatusBar
+import com.monsteraltech.skincare.utils.scrollAboveSystemBars
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 import com.monsteraltech.skincare.R
@@ -27,7 +32,11 @@ class AnalysisDetailActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityAnalysisDetailBinding.inflate(layoutInflater)
+        enableEdgeToEdge()
         setContentView(binding.root)
+        binding.root.applySystemBarInsets(padding = InsetEdges.HORIZONTAL)
+        binding.toolbar.extendIntoStatusBar()
+        binding.mainContent.scrollAboveSystemBars()
         setSupportActionBar(binding.toolbar)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
         supportActionBar?.title = "Detalle del Análisis"
@@ -72,7 +81,7 @@ class AnalysisDetailActivity : AppCompatActivity() {
             binding.recommendationText.text = "Análisis completado. Consulte los resultados detallados."
         }
         val date = java.util.Date.from(analysis.createdAt)
-        val dateFormat = SimpleDateFormat("dd/MM/yyyy", Locale("es", "ES"))
+        val dateFormat = SimpleDateFormat("dd/MM/yyyy", Locale.forLanguageTag("es-ES"))
         binding.analysisDateText.text = "Fecha: ${dateFormat.format(date)}"
         displayUserABCDEValues(analysis)
     }

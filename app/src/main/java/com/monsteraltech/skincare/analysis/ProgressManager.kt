@@ -31,9 +31,9 @@ class ProgressManager(
         context.theme.resolveAttribute(attrId, typedValue, true)
         return typedValue.data
     }
-    private val normalColor by lazy { getThemeColor(com.google.android.material.R.attr.colorPrimary) }
-    private val errorColor by lazy { getThemeColor(com.google.android.material.R.attr.colorError) }
-    private val successColor by lazy { getThemeColor(com.google.android.material.R.attr.colorPrimary) }
+    private val normalColor by lazy { getThemeColor(androidx.appcompat.R.attr.colorPrimary) }
+    private val errorColor by lazy { getThemeColor(androidx.appcompat.R.attr.colorError) }
+    private val successColor by lazy { getThemeColor(androidx.appcompat.R.attr.colorPrimary) }
     private val onSurfaceColor by lazy { getThemeColor(com.google.android.material.R.attr.colorOnSurface) }
     private val onSurfaceVariantColor by lazy { getThemeColor(com.google.android.material.R.attr.colorOnSurfaceVariant) }
     private var processingStartTime: Long = 0

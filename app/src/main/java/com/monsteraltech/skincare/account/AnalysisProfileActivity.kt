@@ -1,6 +1,7 @@
 package com.monsteraltech.skincare.account
 
 import android.os.Bundle
+import androidx.activity.enableEdgeToEdge
 import android.widget.ArrayAdapter
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
@@ -12,6 +13,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.monsteraltech.skincare.R
 import com.monsteraltech.skincare.analysis.model.AnalysisSex
 import com.monsteraltech.skincare.databinding.ActivityAnalysisProfileBinding
+import com.monsteraltech.skincare.utils.fitContentToSafeDrawing
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 
@@ -24,7 +26,9 @@ class AnalysisProfileActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityAnalysisProfileBinding.inflate(layoutInflater)
+        enableEdgeToEdge()
         setContentView(binding.root)
+        fitContentToSafeDrawing()
         supportActionBar?.title = getString(R.string.analysis_profile_title)
         val names = resources.getStringArray(R.array.analysis_sex_choices)
         binding.sexInput.setAdapter(ArrayAdapter(this, android.R.layout.simple_list_item_1, names))

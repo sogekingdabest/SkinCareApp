@@ -1,5 +1,6 @@
 package com.monsteraltech.skincare.login
 import android.app.ActivityOptions
+import androidx.activity.enableEdgeToEdge
 import android.content.Intent
 import android.os.Bundle
 import android.util.Log
@@ -15,6 +16,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.monsteraltech.skincare.utils.fitContentToSafeDrawing
 import dagger.hilt.android.AndroidEntryPoint
 import com.monsteraltech.skincare.MainActivity
 import com.monsteraltech.skincare.R
@@ -40,7 +42,9 @@ class SessionCheckActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         setContentView(R.layout.activity_session_check)
+        fitContentToSafeDrawing()
         initializeViews()
         retryButton.setOnClickListener { viewModel.checkSession() }
 

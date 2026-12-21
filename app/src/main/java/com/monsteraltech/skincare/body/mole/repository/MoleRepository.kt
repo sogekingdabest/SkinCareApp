@@ -255,7 +255,7 @@ class MoleRepository @Inject constructor(
         val isSeparateCopy = compressedFile.canonicalFile != sourceFile.canonicalFile
         val isAppCache = compressedFile.canonicalFile.toPath().startsWith(context.cacheDir.canonicalFile.toPath())
         if (isSeparateCopy && isAppCache) {
-            runCatching { compressedFile.delete() }
+            val _ = runCatching { compressedFile.delete() }
         }
     }
 

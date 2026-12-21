@@ -1,4 +1,5 @@
 package com.monsteraltech.skincare.body
+import androidx.activity.enableEdgeToEdge
 import com.monsteraltech.skincare.body.domain.BodyRegionId
 import com.monsteraltech.skincare.body.presentation.BodyRegions
 import com.monsteraltech.skincare.body.presentation.BodyRegionContract
@@ -23,6 +24,10 @@ import androidx.lifecycle.ViewModelProvider
 import com.monsteraltech.skincare.body.mole.MoleListViewModel
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.monsteraltech.skincare.utils.InsetEdges
+import com.monsteraltech.skincare.utils.applySystemBarInsets
+import com.monsteraltech.skincare.utils.extendIntoStatusBar
+import com.monsteraltech.skincare.utils.scrollAboveSystemBars
 import dagger.hilt.android.AndroidEntryPoint
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.button.MaterialButton
@@ -67,10 +72,12 @@ class BodyPartActivity : AppCompatActivity() {
     }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         setContentView(R.layout.activity_body)
         bodyRegionId = BodyRegionContract.read(intent, "COLOR_VALUE") ?: BodyRegionId.UNKNOWN
         bodyPart = BodyRegions.label(this, bodyRegionId)
         initializeViews()
+        applyWindowInsets()
         setupToolbar()
         setupRecyclerView()
         setupSearchBar()
@@ -91,6 +98,13 @@ class BodyPartActivity : AppCompatActivity() {
         noResultsLayout = findViewById(R.id.noResultsLayout)
         loadMoreButton = findViewById(R.id.loadMoreButton)
         bodyPartTitleTextView.text = bodyPart
+    }
+    private fun applyWindowInsets() {
+        findViewById<View>(R.id.bodyPartRoot).applySystemBarInsets(padding = InsetEdges.HORIZONTAL)
+        toolbar.extendIntoStatusBar()
+        lunarRecyclerView.scrollAboveSystemBars()
+        addButton.applySystemBarInsets(margin = InsetEdges(bottom = true))
+        loadMoreButton.applySystemBarInsets(margin = InsetEdges(bottom = true))
     }
     private fun setupToolbar() {
         setSupportActionBar(toolbar)

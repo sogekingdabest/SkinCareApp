@@ -53,11 +53,7 @@
         <item name="colorSurfaceContainerHigh">@color/md_theme_surfaceContainerHigh</item>
         <item name="colorSurfaceContainerHighest">@color/md_theme_surfaceContainerHighest</item>
 
-        <!-- Configuraciones adicionales de Material Design 3 para modo oscuro -->
-        <item name="android:statusBarColor">@android:color/transparent</item>
-        <item name="android:navigationBarColor">@android:color/transparent</item>
-        <item name="android:windowLightStatusBar">false</item>
-        <item name="android:windowLightNavigationBar">false</item>
+        <!-- Las barras del sistema (transparencia y color de iconos) las fija enableEdgeToEdge() en cada Activity. -->
 
         <!-- Configuraciones de tipografía -->
         <item name="textAppearanceHeadlineLarge">@style/TextAppearance.Material3.HeadlineLarge

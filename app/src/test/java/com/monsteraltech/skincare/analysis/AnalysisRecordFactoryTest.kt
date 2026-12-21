@@ -155,7 +155,7 @@ class AnalysisRecordFactoryTest {
         assertFalse(report.contains("Probabilidad:"))
         assertTrue(report.endsWith("vigilar\n"))
         val withEvolution = result.copy(abcdeResult = result.abcdeResult.copy(evolution = measuredEvolution))
-        val spanish = formatter.format(withEvolution, UserAbcdeInput(asymmetry = 1.5f), Date(0), Locale("es", "ES"))
+        val spanish = formatter.format(withEvolution, UserAbcdeInput(asymmetry = 1.5f), Date(0), Locale.forLanguageTag("es-ES"))
         assertTrue(spanish.contains("- Evolución: 2.0/3"))
         assertTrue(spanish.contains("- Asimetría: 1,5/2"))
     }
