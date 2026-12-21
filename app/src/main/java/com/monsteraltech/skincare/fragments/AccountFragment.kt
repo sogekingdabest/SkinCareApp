@@ -23,8 +23,7 @@ import com.monsteraltech.skincare.account.PasswordChangeActivity
 import com.monsteraltech.skincare.account.UserInfo
 import com.monsteraltech.skincare.backup.BackupActivity
 import com.monsteraltech.skincare.camera.guidance.ExperimentalCapturePreferences
-import com.monsteraltech.skincare.utils.InsetEdges
-import com.monsteraltech.skincare.utils.applySystemBarInsets
+import com.monsteraltech.skincare.utils.scrollAboveSystemBars
 import dagger.hilt.android.AndroidEntryPoint
 import com.monsteraltech.skincare.databinding.FragmentAccountBinding
 import com.monsteraltech.skincare.notifications.NotificationPermissionManager
@@ -52,7 +51,9 @@ class AccountFragment : Fragment() {
         savedInstanceState: Bundle?
     ): View {
         _binding = FragmentAccountBinding.inflate(inflater, container, false)
-        binding.root.applySystemBarInsets(padding = InsetEdges(top = true))
+        // La barra de navegación de MainActivity flota sobre la pestaña: el contenedor la pasa
+        // como inset inferior y el final de la cuenta queda por encima de ella.
+        binding.root.scrollAboveSystemBars(belowStatusBar = true)
         return binding.root
     }
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {

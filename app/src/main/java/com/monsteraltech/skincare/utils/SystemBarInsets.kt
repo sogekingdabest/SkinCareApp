@@ -3,6 +3,7 @@ package com.monsteraltech.skincare.utils
 import android.app.Activity
 import android.view.View
 import android.view.ViewGroup
+import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updateLayoutParams
@@ -19,6 +20,7 @@ import androidx.core.view.updatePadding
 
 private val SYSTEM_BARS = WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
 private val IME = WindowInsetsCompat.Type.ime()
+private val NAVIGATION_BARS = WindowInsetsCompat.Type.navigationBars()
 
 /** Bordes de una vista que reciben insets. */
 data class InsetEdges(
@@ -106,11 +108,15 @@ fun View.extendIntoStatusBar() {
  * [footer] es un pie opcional (p. ej. «Cargar más») anclado al borde inferior, con la lista
  * restringida a su parte superior. El inset va solo al elemento que toca el borde: el pie lo
  * lleva como margen mientras se ve y la lista lo suma a su padding cuando el pie está en GONE.
+ *
+ * Con [belowStatusBar], la vista empieza bajo la barra de estado (margen superior), para
+ * pantallas sin barra superior propia: así el contenido no se desplaza por detrás de ella.
  */
-fun View.scrollAboveSystemBars(footer: View? = null) {
+fun View.scrollAboveSystemBars(footer: View? = null, belowStatusBar: Boolean = false) {
     (this as? ViewGroup)?.clipToPadding = false
     val initialPaddingBottom = paddingBottom
-    val initialMarginBottom = (layoutParams as? ViewGroup.MarginLayoutParams)?.bottomMargin
+    val initialMargin = (layoutParams as? ViewGroup.MarginLayoutParams)
+        ?.let { intArrayOf(it.topMargin, it.bottomMargin) }
     footer?.applySystemBarInsets(margin = InsetEdges(bottom = true))
     var lastInsets: WindowInsetsCompat? = null
     var reservedForFooter: Boolean? = null
@@ -121,9 +127,10 @@ fun View.scrollAboveSystemBars(footer: View? = null) {
         val navigationBar = if (keyboardVisible || footerShown) 0 else insets.getInsets(SYSTEM_BARS).bottom
         reservedForFooter = footerShown
         updatePadding(bottom = initialPaddingBottom + navigationBar)
-        if (initialMarginBottom != null) {
+        if (initialMargin != null) {
             updateLayoutParams<ViewGroup.MarginLayoutParams> {
-                bottomMargin = initialMarginBottom + if (keyboardVisible) insets.getInsets(IME).bottom else 0
+                topMargin = initialMargin[0] + if (belowStatusBar) insets.getInsets(SYSTEM_BARS).top else 0
+                bottomMargin = initialMargin[1] + if (keyboardVisible) insets.getInsets(IME).bottom else 0
             }
         }
     }
@@ -140,6 +147,47 @@ fun View.scrollAboveSystemBars(footer: View? = null) {
             if ((footer.visibility != View.GONE) != reservedForFooter) {
                 post { lastInsets?.let(::applyInsets) }
             }
+        }
+    }
+    requestApplyInsetsWhenAttached()
+}
+
+/**
+ * Contenedor que ocupa la pantalla entera por detrás de una barra flotante anclada al borde
+ * inferior ([bar], como la navegación de MainActivity). Reserva los bordes laterales y pasa a
+ * sus hijos como inset inferior todo lo que tapa la barra: su alto, su margen y la barra de
+ * navegación del sistema. El contenido con [scrollAboveSystemBars] se desplaza por detrás de
+ * la barra y termina por encima de ella.
+ *
+ * La barra debe ser hermana del contenedor, y ambos deben llegar al borde inferior del padre.
+ */
+fun View.reserveFloatingBottomBar(bar: View) {
+    val initialPaddingLeft = paddingLeft
+    val initialPaddingRight = paddingRight
+    var barCoverage = 0
+    ViewCompat.setOnApplyWindowInsetsListener(this) { view, insets ->
+        val bars = insets.getInsets(SYSTEM_BARS)
+        view.updatePadding(left = initialPaddingLeft + bars.left, right = initialPaddingRight + bars.right)
+        val navigationBars = insets.getInsets(NAVIGATION_BARS)
+        WindowInsetsCompat.Builder(insets)
+            .setInsets(
+                NAVIGATION_BARS,
+                Insets.of(
+                    navigationBars.left,
+                    navigationBars.top,
+                    navigationBars.right,
+                    maxOf(navigationBars.bottom, barCoverage),
+                ),
+            )
+            .build()
+    }
+    // El alto de la barra solo se conoce tras medirla y su margen depende de los insets: cuando
+    // cambia lo que tapa, se vuelven a repartir los insets.
+    bar.addOnLayoutChangeListener { barView, _, _, _, _, _, _, _, _ ->
+        val coverage = barView.height + ((barView.layoutParams as? ViewGroup.MarginLayoutParams)?.bottomMargin ?: 0)
+        if (coverage != barCoverage) {
+            barCoverage = coverage
+            post { ViewCompat.requestApplyInsets(this) }
         }
     }
     requestApplyInsetsWhenAttached()
