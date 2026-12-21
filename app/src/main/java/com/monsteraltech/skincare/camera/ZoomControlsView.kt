@@ -80,7 +80,7 @@ class ZoomControlsView @JvmOverloads constructor(
         currentZoomInfo = zoomInfo
         zoomLevelText.text = String.format("%.1fx", zoomInfo.currentLevel)
         val zoomRange = zoomInfo.maxLevel - zoomInfo.minLevel
-        val normalizedProgress = ((zoomInfo.currentLevel - zoomInfo.minLevel) / zoomRange * SEEKBAR_MAX).toFloat()
+        val normalizedProgress = (zoomInfo.currentLevel - zoomInfo.minLevel) / zoomRange * SEEKBAR_MAX
         zoomSeekBar.value = normalizedProgress
         zoomOutButton.isEnabled = zoomInfo.currentLevel > zoomInfo.minLevel
         zoomInButton.isEnabled = zoomInfo.currentLevel < zoomInfo.maxLevel

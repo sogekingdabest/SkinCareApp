@@ -100,7 +100,7 @@ class LocalBackupService @Inject constructor(
             checkActive()
             return BackupSummary(moles.size, analyses.size, entries.size)
         } finally {
-            runCatching { staging.deleteRecursively() }
+            val _ = runCatching { staging.deleteRecursively() }
         }
     }
 

@@ -1,6 +1,5 @@
 plugins {
     id 'com.android.application'
-    id 'org.jetbrains.kotlin.android'
     id 'com.google.gms.google-services'
     id 'com.google.devtools.ksp'
     id 'com.google.dagger.hilt.android'
@@ -21,69 +20,68 @@ if (signingEnvironment.values().any { it } && !hasReleaseSigning) {
 }
 
 android {
-    namespace 'com.monsteraltech.skincare'
-    compileSdk 34
+    namespace = 'com.monsteraltech.skincare'
+    compileSdk = 34
 
     defaultConfig {
-        applicationId "com.monsteraltech.skincare"
-        minSdk 29
-        targetSdk 34
-        versionCode releaseVersionCode
-        versionName releaseVersionName
+        applicationId = "com.monsteraltech.skincare"
+        minSdk = 29
+        targetSdk = 34
+        versionCode = releaseVersionCode
+        versionName = releaseVersionName
 
-        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         ndk {
-            abiFilters 'armeabi-v7a', 'arm64-v8a', 'x86', 'x86_64'
+            abiFilters.addAll(['armeabi-v7a', 'arm64-v8a', 'x86', 'x86_64'])
         }
     }
 
     signingConfigs {
         if (hasReleaseSigning) {
             create('githubRelease') {
-                storeFile file(signingEnvironment['SKINCARE_RELEASE_STORE_FILE'])
-                storePassword signingEnvironment['SKINCARE_RELEASE_STORE_PASSWORD']
-                keyAlias signingEnvironment['SKINCARE_RELEASE_KEY_ALIAS']
-                keyPassword signingEnvironment['SKINCARE_RELEASE_KEY_PASSWORD']
+                storeFile = file(signingEnvironment['SKINCARE_RELEASE_STORE_FILE'])
+                storePassword = signingEnvironment['SKINCARE_RELEASE_STORE_PASSWORD']
+                keyAlias = signingEnvironment['SKINCARE_RELEASE_KEY_ALIAS']
+                keyPassword = signingEnvironment['SKINCARE_RELEASE_KEY_PASSWORD']
             }
         }
     }
 
     buildTypes {
-        debug {
-            buildConfigField "boolean", "CAPTURE_VALIDITY_MODEL_ENABLED", "true"
-        }
         release {
-            if (hasReleaseSigning) signingConfig signingConfigs.githubRelease
-            buildConfigField "boolean", "CAPTURE_VALIDITY_MODEL_ENABLED", "false"
-            minifyEnabled true
-            shrinkResources true
+            if (hasReleaseSigning) signingConfig = signingConfigs.githubRelease
+            minifyEnabled = true
+            shrinkResources = true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
     compileOptions {
-        sourceCompatibility JavaVersion.VERSION_17
-        targetCompatibility JavaVersion.VERSION_17
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
     }
     buildFeatures {
-        viewBinding true
-        buildConfig true
+        viewBinding = true
+        buildConfig = true
     }
     testOptions {
         // android.util.Log y similares devuelven valores por defecto en tests JVM
         unitTests.returnDefaultValues = true
     }
     sourceSets {
-        androidTest.assets.srcDirs += files("$projectDir/schemas")
+        androidTest.assets.srcDir("$projectDir/schemas")
     }
 }
 
-kotlin {
-    compilerOptions {
-        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
-        // Adopta ya el destino por defecto futuro de las anotaciones en parámetros de
-        // constructor (KT-73255): calificadores de Hilt y @StringRes van también al campo.
-        freeCompilerArgs.add("-Xannotation-default-target=param-property")
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        // El modelo experimental V6 de validez de captura solo se activa en debug.
+        variant.buildConfigFields.put(
+            'CAPTURE_VALIDITY_MODEL_ENABLED',
+            new com.android.build.api.variant.BuildConfigField(
+                'boolean', (variant.buildType == 'debug').toString(), null
+            )
+        )
     }
 }
 
@@ -103,9 +101,11 @@ dependencies {
     implementation 'androidx.constraintlayout:constraintlayout:2.1.4'
 
     // Inyección de dependencias
-    // 2.58 es la última versión cuyo plugin de Gradle admite AGP 8; 2.59+ exige AGP 9.
-    implementation 'com.google.dagger:hilt-android:2.58'
-    ksp 'com.google.dagger:hilt-compiler:2.58'
+    implementation 'com.google.dagger:hilt-android:2.61'
+    ksp 'com.google.dagger:hilt-compiler:2.61'
+    // Hilt 2.61 trae kotlin-metadata-jvm 2.3.21, que solo lee metadatos hasta Kotlin 2.4.
+    // Debe seguir a la versión de KGP del build.gradle raíz; retirar cuando Hilt la incluya.
+    ksp 'org.jetbrains.kotlin:kotlin-metadata-jvm:2.5.0'
 
     // Unificar versiones de lifecycle
     def lifecycle_version = "2.8.7"

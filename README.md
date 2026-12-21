@@ -41,8 +41,8 @@ puede ser necesario desinstalarlas; exporta antes una copia de tus datos.
 
 ## Compilar
 
-Se necesita Android Studio compatible con AGP 8.6, JDK 17 o compatible con Gradle
-8.7, Android SDK Platform 34 y Build Tools 34.0.0. El wrapper de Gradle está incluido.
+Se necesita Android Studio compatible con AGP 9.5, JDK 17 o posterior compatible con
+Gradle 9.9, Android SDK Platform 34 y Build Tools 36.0.0. El wrapper de Gradle está incluido.
 
 ```bash
 git clone https://github.com/sogekingdabest/SkinCareApp.git
