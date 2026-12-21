@@ -394,14 +394,16 @@ class AnalysisResultActivity : AppCompatActivity() {
     }
 
     private fun updateUserTotalAndComparison() {
-        val userTotal = currentUserInput().total()
-        binding.userTotalScore.text = String.format("%.1f", userTotal)
-
-        val aiTotal = when (val state = viewModel.analysisState.value) {
-            is AnalysisResultViewModel.AnalysisState.Ready -> state.result.abcdeResult.totalScore
-            is AnalysisResultViewModel.AnalysisState.Partial -> (state.result.abcde as? AnalysisSignal.Available)?.value?.totalScore
+        val abcde = when (val state = viewModel.analysisState.value) {
+            is AnalysisResultViewModel.AnalysisState.Ready -> state.result.abcdeResult
+            is AnalysisResultViewModel.AnalysisState.Partial -> (state.result.abcde as? AnalysisSignal.Available)?.value
             else -> null
         }
+        // Mientras no hay resultado se muestra el total A–D completo del usuario.
+        val userTotal = abcde?.let { currentUserInput().totalComparableTo(it.diameterScore) }
+            ?: currentUserInput().total()
+        binding.userTotalScore.text = String.format("%.1f", userTotal)
+        val aiTotal = abcde?.totalScore
         if (aiTotal == null) {
             binding.comparisonText.setText(R.string.analysis_abcde_unavailable)
             return

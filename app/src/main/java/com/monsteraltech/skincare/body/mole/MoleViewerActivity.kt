@@ -15,6 +15,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import com.monsteraltech.skincare.R
 import com.monsteraltech.skincare.body.mole.error.ErrorHandler
 import com.monsteraltech.skincare.body.mole.model.MoleData
+import com.monsteraltech.skincare.body.mole.model.ABCDEScores
 import com.monsteraltech.skincare.body.mole.model.AnalysisData
 import com.monsteraltech.skincare.body.mole.model.UserAbcdeInput
 import com.monsteraltech.skincare.body.mole.util.ImageLoadingUtil
@@ -37,6 +38,8 @@ class MoleViewerActivity : AppCompatActivity() {
     private val viewModel: MoleViewerViewModel by viewModels()
     private lateinit var binding: ActivityMoleViewerBinding
     private lateinit var args: MoleViewerArgs
+    /** D de la observación mostrada: null si la app no lo midió, para comparar en su misma escala. */
+    private var appDiameterScore: Float? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -281,17 +284,18 @@ class MoleViewerActivity : AppCompatActivity() {
         if (savedValues != null) {
             binding.userInputCard.visibility = View.GONE
             binding.userAbcdeCard.visibility = View.VISIBLE
-            renderSavedUserValues(savedValues, analysisData.abcdeScores.totalScore)
+            renderSavedUserValues(savedValues, analysisData.abcdeScores)
         } else {
             binding.userAbcdeCard.visibility = View.GONE
             binding.userInputCard.visibility = View.VISIBLE
             val appTotal = analysisData.abcdeScores.totalScore
+            appDiameterScore = analysisData.abcdeScores.diameterScore
             binding.aiTotalScore.text = if (appTotal > 0f) String.format("%.1f", appTotal) else "--"
             resetUserInputValues()
         }
     }
 
-    private fun renderSavedUserValues(values: UserAbcdeInput, appTotal: Float) {
+    private fun renderSavedUserValues(values: UserAbcdeInput, appScores: ABCDEScores) {
         renderSavedCriterion(binding.userAsymmetryLayout, binding.userAsymmetryScore, binding.userAsymmetryProgress, values.asymmetry, 2f)
         renderSavedCriterion(binding.userBorderLayout, binding.userBorderScore, binding.userBorderProgress, values.border, 8f)
         renderSavedCriterion(binding.userColorLayout, binding.userColorScore, binding.userColorProgress, values.color, 6f)
@@ -299,9 +303,9 @@ class MoleViewerActivity : AppCompatActivity() {
         if (values.evolution > 0f) {
             renderSavedCriterion(binding.userEvolutionLayout, binding.userEvolutionScore, binding.userEvolutionProgress, values.evolution, 3f)
         }
-        val userTotal = values.total()
+        val userTotal = values.totalComparableTo(appScores.diameterScore)
         binding.userAbcdeTotalScore.text = "Score ABCDE Total (Usuario): ${String.format("%.1f", userTotal)}"
-        binding.userComparisonText.text = comparisonMessage(appTotal, userTotal)
+        binding.userComparisonText.text = comparisonMessage(appScores.totalScore, userTotal)
     }
 
     private fun renderSavedCriterion(
@@ -365,7 +369,7 @@ class MoleViewerActivity : AppCompatActivity() {
     }
 
     private fun updateUserTotalAndComparison() {
-        val userTotal = currentUserInput().total()
+        val userTotal = currentUserInput().totalComparableTo(appDiameterScore)
         binding.userTotalScore.text = String.format("%.1f", userTotal)
         val aiTotal = binding.aiTotalScore.text.toString().replace("--", "0").toFloatOrNull() ?: 0f
         binding.comparisonText.text = if (aiTotal == 0f) {

@@ -13,6 +13,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 import com.monsteraltech.skincare.R
 import com.monsteraltech.skincare.body.mole.model.AnalysisData
+import com.monsteraltech.skincare.body.mole.model.UserAbcdeInput
 import com.monsteraltech.skincare.body.mole.util.ImageLoadingUtil
 import com.monsteraltech.skincare.body.mole.util.RiskLevelTranslator
 import com.monsteraltech.skincare.databinding.ActivityAnalysisDetailBinding
@@ -149,12 +150,15 @@ class AnalysisDetailActivity : AppCompatActivity() {
     }
     private fun displayUserABCDEValues(analysis: AnalysisData) {
         val metadata = analysis.analysisMetadata
-        val userAsymmetry = metadata["userAsymmetry"] as? Float
-        val userBorder = metadata["userBorder"] as? Float
-        val userColor = metadata["userColor"] as? Float
-        val userDiameter = metadata["userDiameter"] as? Float
-        val userEvolution = metadata["userEvolution"] as? Float
-        val userTotal = metadata["userTotal"] as? Float
+        // Room devuelve los números de los metadatos como Double.
+        val userAsymmetry = (metadata["userAsymmetry"] as? Number)?.toFloat()
+        val userBorder = (metadata["userBorder"] as? Number)?.toFloat()
+        val userColor = (metadata["userColor"] as? Number)?.toFloat()
+        val userDiameter = (metadata["userDiameter"] as? Number)?.toFloat()
+        val userEvolution = (metadata["userEvolution"] as? Number)?.toFloat()
+        // Se recalcula en la escala del total de la app en vez de leer el userTotal guardado.
+        val userTotal = UserAbcdeInput.fromMetadata(metadata)
+            ?.totalComparableTo(analysis.abcdeScores.diameterScore)
         if (userAsymmetry != null || userBorder != null || userColor != null ||
             userDiameter != null || userEvolution != null) {
             binding.userAbcdeCard.visibility = View.VISIBLE

@@ -43,7 +43,7 @@ class AnalysisReportFormatter @Inject constructor() {
                 appendLine("- Color: ${String.format(locale, "%.1f", userInput.color)}/6")
                 appendLine("- Diámetro: ${String.format(locale, "%.1f", userInput.diameter)}/5")
                 appendLine("- Evolución: ${String.format(locale, "%.1f", userInput.evolution)}/3")
-                val userTotal = userInput.total()
+                val userTotal = userInput.totalComparableTo(result.abcdeResult.diameterScore)
                 appendLine("- Score Total ABCDE (Usuario): ${String.format(locale, "%.1f", userTotal)}")
                 appendLine()
                 val difference = UserAbcdeInput.difference(result.abcdeResult.totalScore, userTotal)
