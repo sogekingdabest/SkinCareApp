@@ -65,9 +65,6 @@ android {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
-    kotlinOptions {
-        jvmTarget = '17'
-    }
     buildFeatures {
         viewBinding true
         buildConfig true
@@ -78,6 +75,15 @@ android {
     }
     sourceSets {
         androidTest.assets.srcDirs += files("$projectDir/schemas")
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+        // Adopta ya el destino por defecto futuro de las anotaciones en parámetros de
+        // constructor (KT-73255): calificadores de Hilt y @StringRes van también al campo.
+        freeCompilerArgs.add("-Xannotation-default-target=param-property")
     }
 }
 
@@ -97,8 +103,9 @@ dependencies {
     implementation 'androidx.constraintlayout:constraintlayout:2.1.4'
 
     // Inyección de dependencias
-    implementation 'com.google.dagger:hilt-android:2.51.1'
-    ksp 'com.google.dagger:hilt-compiler:2.51.1'
+    // 2.58 es la última versión cuyo plugin de Gradle admite AGP 8; 2.59+ exige AGP 9.
+    implementation 'com.google.dagger:hilt-android:2.58'
+    ksp 'com.google.dagger:hilt-compiler:2.58'
 
     // Unificar versiones de lifecycle
     def lifecycle_version = "2.8.7"
@@ -107,8 +114,8 @@ dependencies {
     implementation "androidx.lifecycle:lifecycle-livedata-ktx:$lifecycle_version"
 
     // Persistencia local de los datos de salud. Se mantiene en el dispositivo.
-    // 2.6.1 es la última rama compatible con el toolchain Kotlin 1.9 del proyecto.
-    def room_version = "2.6.1"
+    // Room 2.8 requiere Kotlin 2 y KSP2; los esquemas exportados siguen en app/schemas.
+    def room_version = "2.8.5"
     implementation "androidx.room:room-runtime:$room_version"
     implementation "androidx.room:room-ktx:$room_version"
     ksp "androidx.room:room-compiler:$room_version"
@@ -139,8 +146,8 @@ dependencies {
     implementation 'com.google.code.gson:gson:2.10.1'
 
     // Coroutines
-    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1'
-    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.8.1'
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0'
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.11.0'
 
     // LiteRT: sucesor de TensorFlow Lite. Interpreter ejecuta el modelo .tflite en CPU.
     implementation 'com.google.ai.edge.litert:litert:1.4.2'
@@ -150,7 +157,7 @@ dependencies {
 
     // Tests JVM: JUnit, MockK y dispatchers virtuales para coroutines.
     testImplementation 'junit:junit:4.13.2'
-    testImplementation 'org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1'
+    testImplementation 'org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0'
     testImplementation 'io.mockk:mockk:1.13.4'
 
     androidTestImplementation 'androidx.test.ext:junit:1.1.5'
