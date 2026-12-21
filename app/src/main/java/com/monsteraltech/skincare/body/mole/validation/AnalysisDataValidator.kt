@@ -2,6 +2,13 @@ package com.monsteraltech.skincare.body.mole.validation
 import com.monsteraltech.skincare.body.mole.model.ABCDEScores
 import com.monsteraltech.skincare.body.mole.model.AnalysisData
 object AnalysisDataValidator {
+    /**
+     * Límite de seguridad del número de metadatos por observación. El registro más completo
+     * (estado, zona, procedencia del modelo, valores ABCDE del usuario y contexto de captura)
+     * ocupa 29 entradas; el margen deja sitio a nuevas anotaciones versionadas.
+     */
+    const val MAX_METADATA_ENTRIES = 40
+
     fun validateAnalysisData(analysis: AnalysisData): ValidationResult {
         val errors = mutableListOf<String>()
         errors.addAll(validateRequiredFields(analysis))
@@ -74,8 +81,8 @@ object AnalysisDataValidator {
     }
     private fun validateMetadata(metadata: Map<String, Any>): List<String> {
         val errors = mutableListOf<String>()
-        if (metadata.size > 20) {
-            errors.add("Demasiados campos de metadatos (máximo 20)")
+        if (metadata.size > MAX_METADATA_ENTRIES) {
+            errors.add("Demasiados campos de metadatos (máximo $MAX_METADATA_ENTRIES)")
         }
         metadata.forEach { (key, value) ->
             if (key.length > 100) {
