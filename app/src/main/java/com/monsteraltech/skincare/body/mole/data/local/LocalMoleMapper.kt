@@ -5,6 +5,7 @@ import com.monsteraltech.skincare.body.domain.BodyRegionId
 import com.monsteraltech.skincare.body.data.LegacyBodyRegionMapping
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
+import com.monsteraltech.skincare.analysis.AbcdeScoring
 import com.monsteraltech.skincare.body.mole.model.ABCDEScores
 import com.monsteraltech.skincare.body.mole.model.AnalysisData
 import com.monsteraltech.skincare.body.mole.model.MoleData
@@ -96,7 +97,10 @@ internal class LocalMoleMapper(
         imagePath = analysis.imageUrl,
         createdAtEpochMillis = analysis.createdAt.toEpochMilli(),
         analysisMetadataJson = gson.toJson(
-            if (analysis.abcdeScores.diameterScore == null) {
+            // Un D no medido sin marca propia (p. ej. la de registro anterior) se marca como no calibrado.
+            if (analysis.abcdeScores.diameterScore == null &&
+                ABCDEScores.DIAMETER_MEASUREMENT_KEY !in analysis.analysisMetadata
+            ) {
                 analysis.analysisMetadata +
                     (ABCDEScores.DIAMETER_MEASUREMENT_KEY to ABCDEScores.DIAMETER_UNCALIBRATED)
             } else {
@@ -107,32 +111,73 @@ internal class LocalMoleMapper(
 
     fun toModel(entity: AnalysisEntity): AnalysisData = toModel(entity, metadataFromJson(entity.analysisMetadataJson))
 
-    private fun toModel(entity: AnalysisEntity, metadata: Map<String, Any>): AnalysisData = AnalysisData(
-        id = entity.id,
-        moleId = entity.moleId,
-        description = entity.description,
-        analysisResult = entity.analysisResult,
-        aiProbability = entity.aiProbability,
-        aiConfidence = entity.aiConfidence,
-        abcdeScores = ABCDEScores(
-            asymmetryScore = entity.asymmetryScore,
-            borderScore = entity.borderScore,
-            colorScore = entity.colorScore,
-            diameterScore = entity.diameterScore.takeUnless {
-                metadata[ABCDEScores.DIAMETER_MEASUREMENT_KEY] == ABCDEScores.DIAMETER_UNCALIBRATED
-            },
-            evolutionScore = entity.evolutionScore,
-            totalScore = entity.totalScore
-        ),
-        combinedScore = entity.combinedScore,
-        riskLevel = entity.riskLevel,
-        recommendation = entity.recommendation,
-        imageUrl = entity.imagePath,
-        createdAt = timestamp(entity.createdAtEpochMillis),
-        analysisMetadata = metadata
-    )
+    /**
+     * Puntuaciones para el resumen del lunar, leídas como en el historial: D es
+     * null salvo que sea una medida real, nunca el 0 que ocupa la columna.
+     */
+    fun summaryScores(entity: AnalysisEntity): ABCDEScores = toModel(entity).abcdeScores
+
+    /**
+     * Las columnas guardadas no se modifican (los backups exportan entidades):
+     * - marca UNCALIBRATED: D no medido, total ya renormalizado;
+     * - sin marca, o con la de registro anterior: D calculado con el DPI de la
+     *   pantalla. Se lee como no medido, se añade la marca y el total se
+     *   recalcula con la fórmula actual si el guardado sigue la antigua, para
+     *   que el historial no cambie solo por el cambio de fórmula. La puntuación
+     *   combinada, el riesgo y el informe guardados no se recalculan.
+     */
+    private fun toModel(entity: AnalysisEntity, stored: Map<String, Any>): AnalysisData {
+        val marker = stored[ABCDEScores.DIAMETER_MEASUREMENT_KEY]
+        val legacy = marker == null || marker == ABCDEScores.DIAMETER_LEGACY_SCREEN_SCALE
+        val measured = !legacy && marker != ABCDEScores.DIAMETER_UNCALIBRATED
+        return AnalysisData(
+            id = entity.id,
+            moleId = entity.moleId,
+            description = entity.description,
+            analysisResult = entity.analysisResult,
+            aiProbability = entity.aiProbability,
+            aiConfidence = entity.aiConfidence,
+            abcdeScores = ABCDEScores(
+                asymmetryScore = entity.asymmetryScore,
+                borderScore = entity.borderScore,
+                colorScore = entity.colorScore,
+                diameterScore = entity.diameterScore.takeIf { measured },
+                evolutionScore = entity.evolutionScore,
+                totalScore = if (legacy) legacyTotal(entity) else entity.totalScore
+            ),
+            combinedScore = entity.combinedScore,
+            riskLevel = entity.riskLevel,
+            recommendation = entity.recommendation,
+            imageUrl = entity.imagePath,
+            createdAt = timestamp(entity.createdAtEpochMillis),
+            analysisMetadata = if (legacy) {
+                stored + (ABCDEScores.DIAMETER_MEASUREMENT_KEY to ABCDEScores.DIAMETER_LEGACY_SCREEN_SCALE)
+            } else {
+                stored
+            }
+        )
+    }
+
+    /**
+     * Total A–C renormalizado si el total guardado es el de la fórmula antigua
+     * (A–D con el D de pantalla, ×(1 + 0,2E) si hubiera E); si no se reconoce
+     * esa fórmula, se conserva el guardado.
+     */
+    private fun legacyTotal(entity: AnalysisEntity): Float {
+        val oldBase = AbcdeScoring.totalScore(
+            entity.asymmetryScore, entity.borderScore, entity.colorScore, entity.diameterScore
+        )
+        val oldTotal = entity.evolutionScore?.let { oldBase * (1f + LEGACY_EVOLUTION_FACTOR * it) } ?: oldBase
+        if (kotlin.math.abs(oldTotal - entity.totalScore) > LEGACY_TOTAL_TOLERANCE) return entity.totalScore
+        return AbcdeScoring.totalScore(entity.asymmetryScore, entity.borderScore, entity.colorScore, diameter = null)
+    }
 
     private fun timestamp(epochMillis: Long): Instant = Instant.ofEpochMilli(epochMillis)
+
+    private companion object {
+        const val LEGACY_EVOLUTION_FACTOR = 0.2f
+        const val LEGACY_TOTAL_TOLERANCE = 0.01f
+    }
 
     private fun metadataFromJson(json: String): Map<String, Any> =
         runCatching { gson.fromJson<Map<String, Any>>(json, metadataType) }

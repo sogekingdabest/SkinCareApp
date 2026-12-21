@@ -187,6 +187,10 @@ class AnalysisRecordFactoryTest {
         assertTrue(record.analysisMetadata.containsKey(ABCDEScores.EVOLUTION_COLOR_CHANGE_KEY))
         val validation = com.monsteraltech.skincare.body.mole.validation.AnalysisDataValidator.validateAnalysisData(record)
         assertTrue(validation.getErrorMessage(), validation.isValid)
+        // LocalObservationStore.append añade la ubicación después de validar.
+        val stored = record.analysisMetadata.keys + setOf("bodyRegionId", "bodyPart", "bodyPartColorCode")
+        assertTrue("${stored.size} claves", stored.size <=
+            com.monsteraltech.skincare.body.mole.validation.AnalysisDataValidator.MAX_METADATA_ENTRIES)
     }
 
     @Test fun `stored anatomical identity survives label and palette changes`() {
