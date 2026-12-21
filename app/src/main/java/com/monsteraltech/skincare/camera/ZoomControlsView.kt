@@ -83,11 +83,11 @@ class ZoomControlsView @JvmOverloads constructor(
         val state = ZoomControlsState.from(zoomInfo, zoomSeekBar.valueFrom, zoomSeekBar.valueTo)
         zoomSeekBar.value = state.sliderValue
         // Sin rango (cámara sin zoom) no hay nada que ajustar: se desactivan todos los controles.
-        zoomSeekBar.isEnabled = state.zoomAvailable
-        zoomResetButton.isEnabled = state.zoomAvailable
-        zoomOptimalButton.isEnabled = state.zoomAvailable
-        zoomOutButton.isEnabled = state.canZoomOut
-        zoomInButton.isEnabled = state.canZoomIn
+        zoomSeekBar.setEnabledAndDimmed(state.zoomAvailable)
+        zoomResetButton.setEnabledAndDimmed(state.zoomAvailable)
+        zoomOptimalButton.setEnabledAndDimmed(state.zoomAvailable)
+        zoomOutButton.setEnabledAndDimmed(state.canZoomOut)
+        zoomInButton.setEnabledAndDimmed(state.canZoomIn)
         zoomSeekBar.contentDescription = if (state.zoomAvailable) {
             "Control deslizante de zoom"
         } else {
@@ -101,9 +101,15 @@ class ZoomControlsView @JvmOverloads constructor(
             ContextCompat.getColor(context, R.color.md_theme_surfaceVariant)
         }
         zoomOptimalButton.backgroundTintList = android.content.res.ColorStateList.valueOf(optimalColor)
-        // El tinte sólido tapa el estado desactivado del fondo; se atenúa el botón entero.
-        zoomOptimalButton.alpha = if (state.zoomAvailable) 1f else DISABLED_ALPHA
         updateAccessibilityInfo(zoomInfo)
+    }
+    /**
+     * Atenúa el control entero: los iconos y los colores del Slider son fijos, y el fondo
+     * desactivado de los botones casi no se distingue del normal.
+     */
+    private fun View.setEnabledAndDimmed(enabled: Boolean) {
+        isEnabled = enabled
+        alpha = if (enabled) 1f else DISABLED_ALPHA
     }
     private fun updateAccessibilityInfo(zoomInfo: DigitalZoomController.ZoomInfo) {
         val zoomDescription = "Zoom actual: ${String.format("%.1fx", zoomInfo.currentLevel)}"
