@@ -1,6 +1,7 @@
 package com.monsteraltech.skincare.analysis
 
 import android.graphics.Bitmap
+import com.monsteraltech.skincare.body.mole.domain.model.LesionChangeMeasurements
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -38,6 +39,17 @@ class AsyncImageProcessorTest {
         assertEquals(AnalysisOutcome.Complete(combined), runner.processImage(image))
         verify(exactly = 1) { engines.combine(ai, abcde) }
         verify(exactly = 0) { image.recycle() }
+    }
+
+    @Test fun `the resolved evolution reaches ABCDE only while evolution is enabled`() = runTest {
+        val evolution = EvolutionAssessment.Measured("obs-1", LesionChangeMeasurements("v1", 0.2, 0.1))
+        val runner: ImageAnalysisRunner = AsyncImageProcessor(engines, StandardTestDispatcher(testScheduler))
+
+        runner.processImage(image, evolution)
+        runner.processImage(image, evolution, AnalysisConfiguration(enableEvolution = false))
+
+        coVerify(exactly = 1) { engines.analyzeABCDE(image, evolution) }
+        coVerify(exactly = 1) { engines.analyzeABCDE(image, EvolutionAssessment.NotRequested) }
     }
 
     @Test fun `AI failure lets parallel ABCDE finish without combination`() = runTest {

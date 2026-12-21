@@ -472,8 +472,9 @@ class AnalysisResultActivity : AppCompatActivity() {
         binding.aiProbabilityText.text =
             ExperimentalScorePresentation.ai(result.aiProbability)
         explanationAdapter.setExplanations(result.explanations)
-        binding.historyButton.visibility =
-            if (result.abcdeResult.evolutionScore != null) View.VISIBLE else View.GONE
+        // El historial de evolución aún es un diálogo provisional; la pantalla
+        // de comparación antes/después lo sustituirá.
+        binding.historyButton.isVisible = false
         binding.aiTotalScore.text = String.format("%.1f", result.abcdeResult.totalScore)
         updateUserTotalAndComparison()
     }
@@ -548,12 +549,19 @@ class AnalysisResultActivity : AppCompatActivity() {
             binding.diameterScore.text = String.format("%.1f/5", diameterScore)
             binding.diameterProgress.setProgress((diameterScore / 5f * 100).toInt(), true)
         }
-        if (abcdeResult.evolutionScore != null) {
-            binding.evolutionLayout.visibility = View.VISIBLE
-            binding.evolutionScore.text = String.format("%.1f/3", abcdeResult.evolutionScore)
-            binding.evolutionProgress.setProgress((abcdeResult.evolutionScore / 3f * 100).toInt(), true)
-        } else {
-            binding.evolutionLayout.visibility = View.GONE
+        when (val evolution = abcdeResult.evolution) {
+            is EvolutionAssessment.Measured -> {
+                binding.evolutionLayout.isVisible = true
+                binding.evolutionProgress.isInvisible = false
+                binding.evolutionScore.text = String.format("%.1f/3", evolution.score)
+                binding.evolutionProgress.setProgress((evolution.score / 3f * 100).toInt(), true)
+            }
+            is EvolutionAssessment.Abstained -> {
+                binding.evolutionLayout.isVisible = true
+                binding.evolutionProgress.isInvisible = true
+                binding.evolutionScore.setText(R.string.analysis_evolution_not_comparable)
+            }
+            EvolutionAssessment.NotRequested -> binding.evolutionLayout.isVisible = false
         }
         binding.abcdeTotalScore.text = String.format("Score ABCDE: %.1f", abcdeResult.totalScore)
     }

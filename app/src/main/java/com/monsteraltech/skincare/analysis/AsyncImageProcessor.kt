@@ -22,7 +22,7 @@ class AsyncImageProcessor @Inject constructor(
 
     override suspend fun processImage(
         bitmap: Bitmap,
-        previousBitmap: Bitmap?,
+        evolution: EvolutionAssessment,
         config: AnalysisConfiguration,
         onProgress: (AnalysisProgress) -> Unit
     ): AnalysisOutcome = withContext(dispatcher) {
@@ -38,16 +38,17 @@ class AsyncImageProcessor @Inject constructor(
                     currentCoroutineContext().ensureActive()
                     report(onProgress, ProcessingStage.PREPROCESSING, 100, "Imagen preparada")
                     val image = requireNotNull(prepared)
-                    val baseline = previousBitmap.takeIf { config.enableEvolution }
+                    val requestedEvolution =
+                        if (config.enableEvolution) evolution else EvolutionAssessment.NotRequested
                     val (ai, abcde) = if (config.enableParallelProcessing) {
                         coroutineScope {
                             // Recoverable failures become values inside each child, so a sibling keeps running.
                             val aiTask = async { aiSignal(image, config, onProgress) }
-                            val abcdeTask = async { abcdeSignal(image, baseline, config, onProgress) }
+                            val abcdeTask = async { abcdeSignal(image, requestedEvolution, config, onProgress) }
                             aiTask.await() to abcdeTask.await()
                         }
                     } else {
-                        aiSignal(image, config, onProgress) to abcdeSignal(image, baseline, config, onProgress)
+                        aiSignal(image, config, onProgress) to abcdeSignal(image, requestedEvolution, config, onProgress)
                     }
                     currentCoroutineContext().ensureActive()
                     val outcome = when {
@@ -82,10 +83,10 @@ class AsyncImageProcessor @Inject constructor(
         signal(config.enableAI, config.aiTimeoutMs, ProcessingStage.AI_ANALYSIS, "IA", progress) { engines.infer(bitmap) }
 
     private suspend fun abcdeSignal(
-        bitmap: Bitmap, previousBitmap: Bitmap?,
+        bitmap: Bitmap, evolution: EvolutionAssessment,
         config: AnalysisConfiguration, progress: (AnalysisProgress) -> Unit
     ) = signal(config.enableABCDE, config.abcdeTimeoutMs, ProcessingStage.ABCDE_ANALYSIS, "ABCDE", progress) {
-        engines.analyzeABCDE(bitmap, previousBitmap)
+        engines.analyzeABCDE(bitmap, evolution)
     }
 
     private suspend fun <T : Any> signal(

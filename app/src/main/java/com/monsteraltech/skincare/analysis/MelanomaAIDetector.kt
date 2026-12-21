@@ -123,7 +123,7 @@ class MelanomaAIDetector(private val context: Context) {
         if (abcdeResult.diameterScore?.let { it >= 3f } == true) {
             combinedScore *= 1.1f
         }
-        if (abcdeResult.evolutionScore != null && abcdeResult.evolutionScore > 2f) {
+        if (abcdeResult.evolutionScore?.let { it > 2f } == true) {
             combinedScore *= 1.3f
         }
         if (abcdeResult.details.borderDetails.irregularityIndex > 0.3f) {
@@ -171,11 +171,14 @@ class MelanomaAIDetector(private val context: Context) {
         explanations.add(
             "$diameterIcon Diámetro: ${abcdeResult.details.diameterDetails.description}"
         )
-        abcdeResult.details.evolutionDetails?.let { evolution ->
-            val evolutionIcon = if (abcdeResult.evolutionScore!! <= 1) "✓" else "⚠"
-            explanations.add(
-                "$evolutionIcon Evolución: ${evolution.description}"
-            )
+        when (val evolution = abcdeResult.evolution) {
+            is EvolutionAssessment.Measured -> {
+                val evolutionIcon = if (evolution.score <= 1f) "✓" else "⚠"
+                explanations.add("$evolutionIcon Evolución: ${evolution.description}")
+            }
+            is EvolutionAssessment.Abstained ->
+                explanations.add("ℹ Evolución: ${evolution.description}")
+            EvolutionAssessment.NotRequested -> Unit
         }
         return explanations
     }
@@ -218,7 +221,7 @@ class MelanomaAIDetector(private val context: Context) {
             RiskLevel.MEDIUM -> {
                 buildString {
                     append("⚠️ Riesgo moderado detectado. ")
-                    if (abcdeResult.evolutionScore != null && abcdeResult.evolutionScore > 1) {
+                    if (abcdeResult.evolutionScore?.let { it > 1f } == true) {
                         append("Se observan cambios respecto a la imagen anterior. ")
                     }
                     append("Recomendamos evaluación dermatológica en los próximos 1-2 meses.")

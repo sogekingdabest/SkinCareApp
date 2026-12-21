@@ -192,10 +192,10 @@ class AnalysisResultViewModel @Inject constructor(
                     throw cancellation
                 }
                 _capturedBitmap.value = bitmap
-                prepareComparison(bitmap, targetMoleId)
+                val evolution = prepareComparison(bitmap, targetMoleId).toEvolutionAssessment()
                 val outcome = imageAnalysisRunner.processImage(
                     bitmap = bitmap,
-                    previousBitmap = null,
+                    evolution = evolution,
                     config = AnalysisConfiguration.default(),
                     onProgress = { progress ->
                         _analysisState.update { current ->
@@ -224,12 +224,31 @@ class AnalysisResultViewModel @Inject constructor(
     }
 
     /**
-     * Prepara la pareja sin activar aún el cálculo de evolución.
+     * Prepara y registra la pareja con la observación anterior y devuelve el
+     * estado final (nunca [ComparisonPreparationState.Loading]).
      *
-     * Una abstención no bloquea el análisis de imagen individual.
+     * Una abstención no bloquea el análisis de imagen individual: llega al
+     * análisis como [EvolutionAssessment.Abstained], sin puntuación E.
      */
     @VisibleForTesting
     internal suspend fun prepareComparison(
+        currentBitmap: Bitmap,
+        targetMoleId: String?
+    ): ComparisonPreparationState {
+        resolveComparison(currentBitmap, targetMoleId)
+        return _comparisonPreparationState.value
+    }
+
+    private fun ComparisonPreparationState.toEvolutionAssessment(): EvolutionAssessment = when (this) {
+        is ComparisonPreparationState.Ready ->
+            EvolutionAssessment.Measured(assessment.baselineObservationId, changes)
+        is ComparisonPreparationState.Abstained -> EvolutionAssessment.Abstained(assessment)
+        // Loading no es un estado final; prepareComparison no lo devuelve.
+        ComparisonPreparationState.NotRequested,
+        is ComparisonPreparationState.Loading -> EvolutionAssessment.NotRequested
+    }
+
+    private suspend fun resolveComparison(
         currentBitmap: Bitmap,
         targetMoleId: String?
     ) {

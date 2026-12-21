@@ -1,5 +1,7 @@
 package com.monsteraltech.skincare.analysis
 
+import com.monsteraltech.skincare.body.mole.domain.model.LesionChangeMeasurements
+
 /**
  * Agregación numérica de los criterios ABCDE, sin dependencias de OpenCV.
  *
@@ -63,6 +65,24 @@ object AbcdeScoring {
         var total = measured * (BASE_MAX / measuredMax)
         if (evolution != null) total *= 1f + evolution * EVOLUTION_FACTOR
         return total
+    }
+
+    /**
+     * Puntuación E (0–3) de los cambios medidos sobre una pareja registrada.
+     *
+     * Conserva los cortes 0,2/0,5/0,8 de la heurística anterior, que sumaba
+     * también el cambio de tamaño; sin referencia de escala el tamaño no entra.
+     * Son cortes heurísticos: falta medir en dispositivos reales la tasa de
+     * "cambio" entre dos fotos del mismo lunar sin cambios.
+     */
+    fun evolutionScore(changes: LesionChangeMeasurements): Float {
+        val totalChange = changes.shapeChange + changes.colorChange
+        return when {
+            totalChange < 0.2 -> 0f
+            totalChange < 0.5 -> 1f
+            totalChange < 0.8 -> 2f
+            else -> EVOLUTION_MAX
+        }
     }
 
     fun riskLevel(totalScore: Float): ABCDEAnalyzerOpenCV.RiskLevel = when {

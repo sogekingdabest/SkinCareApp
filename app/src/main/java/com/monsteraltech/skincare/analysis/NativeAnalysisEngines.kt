@@ -31,8 +31,8 @@ class NativeAnalysisEngines @Inject constructor(
 
     override suspend fun infer(bitmap: Bitmap) = detector.value.runInference(bitmap)
 
-    override suspend fun analyzeABCDE(bitmap: Bitmap, previousBitmap: Bitmap?) =
-        analyzer.value.analyzeMole(bitmap, previousBitmap)
+    override suspend fun analyzeABCDE(bitmap: Bitmap, evolution: EvolutionAssessment) =
+        analyzer.value.analyzeMole(bitmap, evolution)
 
     override fun combine(ai: MelanomaAIDetector.AIInferenceResult, abcde: ABCDEAnalyzerOpenCV.ABCDEResult) =
         detector.value.combineResults(ai.probability, ai.riskLevel, ai.confidence, abcde, ai.modelIdentity)

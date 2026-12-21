@@ -2,6 +2,8 @@ package com.monsteraltech.skincare.analysis
 
 import android.content.Context
 import android.content.res.AssetManager
+import com.monsteraltech.skincare.body.mole.domain.model.LesionChangeMeasurements
+import com.monsteraltech.skincare.body.mole.domain.model.ObservationComparability
 import io.mockk.every
 import io.mockk.mockk
 import org.junit.Assert.assertEquals
@@ -32,7 +34,7 @@ class MelanomaAIDetectorTest {
         asymmetry: Float = 0f,
         border: Float = 0f,
         color: Float = 1f,
-        evolution: Float? = null,
+        evolution: EvolutionAssessment = EvolutionAssessment.NotRequested,
         hasBlueWhite: Boolean = false,
         hasRedBlue: Boolean = false,
         borderIrregularity: Float = 0f
@@ -40,7 +42,6 @@ class MelanomaAIDetectorTest {
         asymmetryScore = asymmetry,
         borderScore = border,
         colorScore = color,
-        evolutionScore = evolution,
         totalScore = totalScore,
         riskLevel = ABCDEAnalyzerOpenCV.RiskLevel.LOW,
         details = ABCDEAnalyzerOpenCV.ABCDEDetails(
@@ -49,9 +50,14 @@ class MelanomaAIDetectorTest {
             colorDetails = ABCDEAnalyzerOpenCV.ColorDetails(
                 emptyList(), 1, hasBlueWhite, hasRedBlue, "test"
             ),
-            diameterDetails = ABCDEAnalyzerOpenCV.DiameterDetails.Uncalibrated(180f, 25_000),
-            evolutionDetails = null
-        )
+            diameterDetails = ABCDEAnalyzerOpenCV.DiameterDetails.Uncalibrated(180f, 25_000)
+        ),
+        evolution = evolution
+    )
+
+    private fun measured(shape: Double, colour: Double) = EvolutionAssessment.Measured(
+        baselineObservationId = "obs-0",
+        changes = LesionChangeMeasurements("test-change-v1", shapeChange = shape, colorChange = colour)
     )
 
     @Test
@@ -117,9 +123,10 @@ class MelanomaAIDetectorTest {
                 totalScore = 6f,
                 hasBlueWhite = true,
                 hasRedBlue = true,
-                evolution = 2f
+                evolution = measured(shape = 0.4, colour = 0.3)
             )
         )
+        assertEquals(2f, result.abcdeResult.evolutionScore)
         assertEquals(MelanomaAIDetector.UrgencyLevel.URGENT, result.urgencyLevel)
     }
 
@@ -132,7 +139,7 @@ class MelanomaAIDetectorTest {
             abcdeResult = abcdeResult(
                 totalScore = 12f,
                 hasBlueWhite = true,
-                evolution = 3f,
+                evolution = measured(shape = 0.5, colour = 0.5),
                 borderIrregularity = 0.5f
             )
         )
@@ -147,9 +154,36 @@ class MelanomaAIDetectorTest {
             probability = 0.05f,
             riskLevel = MelanomaAIDetector.RiskLevel.VERY_LOW,
             confidence = 0.9f,
-            abcdeResult = abcdeResult(totalScore = 1f, evolution = 0.5f)
+            abcdeResult = abcdeResult(totalScore = 1f, evolution = measured(shape = 0.2, colour = 0.1))
         )
+        assertEquals(1f, result.abcdeResult.evolutionScore)
         assertTrue(result.shouldMonitor)
+        val evolutionLine = result.explanations.single { it.contains("Evolución") }
+        assertTrue(evolutionLine, evolutionLine.contains("Tamaño no comparado"))
+    }
+
+    @Test
+    fun `una evolucion no comparable se explica sin puntuar ni alterar el resultado`() {
+        val abstained = EvolutionAssessment.Abstained(
+            ObservationComparability.NotComparable(
+                reason = ObservationComparability.Reason.REGISTRATION_UNRELIABLE,
+                baselineObservationId = "obs-0"
+            )
+        )
+        val withoutComparison = detector.combineResults(
+            0.4f, MelanomaAIDetector.RiskLevel.MEDIUM, 0.7f, abcdeResult(totalScore = 4f)
+        )
+        val result = detector.combineResults(
+            0.4f, MelanomaAIDetector.RiskLevel.MEDIUM, 0.7f, abcdeResult(totalScore = 4f, evolution = abstained)
+        )
+
+        assertEquals(null, result.abcdeResult.evolutionScore)
+        assertEquals(withoutComparison.combinedScore, result.combinedScore, 0f)
+        assertEquals(withoutComparison.urgencyLevel, result.urgencyLevel)
+        val evolutionLine = result.explanations.single { it.contains("Evolución") }
+        assertTrue(evolutionLine, evolutionLine.contains("no calculada"))
+        assertTrue(evolutionLine, evolutionLine.contains("alinear"))
+        assertTrue(withoutComparison.explanations.none { it.contains("Evolución") })
     }
 
     @Test

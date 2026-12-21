@@ -29,8 +29,10 @@ class AnalysisReportFormatter @Inject constructor() {
             appendLine("- Color: ${result.abcdeResult.colorScore}/6")
             appendLine(result.abcdeResult.diameterScore?.let { "- Diámetro: $it/5" }
                 ?: "- Diámetro: no medido (sin referencia física de escala)")
-            result.abcdeResult.evolutionScore?.let {
-                appendLine("- Evolución: $it/3")
+            when (val evolution = result.abcdeResult.evolution) {
+                is EvolutionAssessment.Measured -> appendLine("- Evolución: ${evolution.score}/3")
+                is EvolutionAssessment.Abstained -> appendLine("- Evolución: ${evolution.description}")
+                EvolutionAssessment.NotRequested -> Unit
             }
             appendLine("- Score Total ABCDE (IA): ${result.abcdeResult.totalScore}")
             appendLine()

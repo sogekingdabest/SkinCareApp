@@ -1,5 +1,7 @@
 package com.monsteraltech.skincare.analysis
 
+import com.monsteraltech.skincare.body.mole.domain.model.LesionChangeMeasurements
+import com.monsteraltech.skincare.body.mole.domain.model.ObservationComparability
 import com.monsteraltech.skincare.body.mole.model.ABCDEScores
 import com.monsteraltech.skincare.body.mole.model.UserAbcdeInput
 import java.text.SimpleDateFormat
@@ -9,27 +11,36 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AnalysisRecordFactoryTest {
-    private fun abcdeResult(totalScore: Float = 4f) = ABCDEAnalyzerOpenCV.ABCDEResult(
+    private val measuredEvolution = EvolutionAssessment.Measured(
+        baselineObservationId = "observation-0",
+        changes = LesionChangeMeasurements("test-change-v1", shapeChange = 0.4, colorChange = 0.3)
+    )
+
+    private fun abcdeResult(
+        totalScore: Float = 4f,
+        evolution: EvolutionAssessment = EvolutionAssessment.NotRequested
+    ) = ABCDEAnalyzerOpenCV.ABCDEResult(
         asymmetryScore = 1f,
         borderScore = 2f,
         colorScore = 1f,
-        evolutionScore = null,
+        evolution = evolution,
         totalScore = totalScore,
         riskLevel = ABCDEAnalyzerOpenCV.RiskLevel.LOW,
         details = ABCDEAnalyzerOpenCV.ABCDEDetails(
             asymmetryDetails = ABCDEAnalyzerOpenCV.AsymmetryDetails(0f, 0f, "test"),
             borderDetails = ABCDEAnalyzerOpenCV.BorderDetails(0f, 0, "test"),
             colorDetails = ABCDEAnalyzerOpenCV.ColorDetails(emptyList(), 1, false, false, "test"),
-            diameterDetails = ABCDEAnalyzerOpenCV.DiameterDetails.Uncalibrated(0f, 0),
-            evolutionDetails = null
+            diameterDetails = ABCDEAnalyzerOpenCV.DiameterDetails.Uncalibrated(0f, 0)
         )
     )
 
-    private fun combinedResult() = MelanomaAIDetector.CombinedAnalysisResult(
+    private fun combinedResult(
+        evolution: EvolutionAssessment = EvolutionAssessment.NotRequested
+    ) = MelanomaAIDetector.CombinedAnalysisResult(
         aiProbability = 0.3f,
         aiRiskLevel = MelanomaAIDetector.RiskLevel.LOW,
         aiConfidence = 0.8f,
-        abcdeResult = abcdeResult(),
+        abcdeResult = abcdeResult(evolution = evolution),
         combinedScore = 0.35f,
         combinedRiskLevel = MelanomaAIDetector.RiskLevel.LOW,
         recommendation = "vigilar",
@@ -72,6 +83,7 @@ class AnalysisRecordFactoryTest {
         assertEquals(result.combinedScore, record.combinedScore)
         assertEquals(result.abcdeResult.totalScore, record.abcdeScores.totalScore)
         assertNull(record.abcdeScores.evolutionScore)
+        assertFalse(record.analysisMetadata.containsKey(AnalysisRecordFactory.EVOLUTION_STATUS_KEY))
         assertEquals(result.combinedRiskLevel.name, record.riskLevel)
         assertEquals(result.recommendation, record.recommendation)
         assertEquals("COMPLETE", record.analysisMetadata["analysisStatus"])
@@ -88,6 +100,37 @@ class AnalysisRecordFactoryTest {
         assertEquals(ABCDEScores.DIAMETER_UNCALIBRATED, record.analysisMetadata[ABCDEScores.DIAMETER_MEASUREMENT_KEY])
         assertTrue(record.analysisResult.contains("- Diámetro: no medido (sin referencia física de escala)"))
         assertFalse(Regex("\\d\\s*mm").containsMatchIn(record.analysisResult))
+    }
+
+    @Test fun `a measured evolution is saved with its score and the registered pair`() {
+        val record = records.create(AnalysisOutcome.Complete(combinedResult(measuredEvolution)), "mole-1", annotations)
+        assertEquals(2f, record.abcdeScores.evolutionScore)
+        val metadata = record.analysisMetadata
+        assertEquals(AnalysisRecordFactory.EVOLUTION_MEASURED, metadata[AnalysisRecordFactory.EVOLUTION_STATUS_KEY])
+        assertEquals("observation-0", metadata[AnalysisRecordFactory.EVOLUTION_BASELINE_KEY])
+        assertEquals("test-change-v1", metadata[AnalysisRecordFactory.EVOLUTION_ALGORITHM_KEY])
+        assertEquals(0.4, metadata[AnalysisRecordFactory.EVOLUTION_SHAPE_CHANGE_KEY])
+        assertEquals(0.3, metadata[AnalysisRecordFactory.EVOLUTION_COLOR_CHANGE_KEY])
+        assertFalse(metadata.containsKey(AnalysisRecordFactory.EVOLUTION_REASON_KEY))
+        assertTrue(record.analysisResult.contains("- Evolución: 2.0/3"))
+    }
+
+    @Test fun `an abstained evolution is saved with its reason and no score`() {
+        val abstained = EvolutionAssessment.Abstained(
+            ObservationComparability.NotComparable(
+                reason = ObservationComparability.Reason.CHANGE_MEASUREMENT_FAILED,
+                baselineObservationId = "observation-0"
+            )
+        )
+        val record = records.create(AnalysisOutcome.Complete(combinedResult(abstained)), "mole-1", annotations)
+        assertNull(record.abcdeScores.evolutionScore)
+        val metadata = record.analysisMetadata
+        assertEquals(AnalysisRecordFactory.EVOLUTION_ABSTAINED, metadata[AnalysisRecordFactory.EVOLUTION_STATUS_KEY])
+        assertEquals("CHANGE_MEASUREMENT_FAILED", metadata[AnalysisRecordFactory.EVOLUTION_REASON_KEY])
+        assertEquals("observation-0", metadata[AnalysisRecordFactory.EVOLUTION_BASELINE_KEY])
+        assertFalse(metadata.containsKey(AnalysisRecordFactory.EVOLUTION_ALGORITHM_KEY))
+        assertTrue(record.analysisResult.contains("- Evolución: no calculada (no se pudo medir el cambio entre las dos fotos)"))
+        assertFalse(record.analysisResult.contains("/3"))
     }
 
     @Test fun `user annotations survive in metadata and report without overwriting AI scores`() {
@@ -111,7 +154,7 @@ class AnalysisRecordFactoryTest {
         assertFalse(report.contains("Confianza:"))
         assertFalse(report.contains("Probabilidad:"))
         assertTrue(report.endsWith("vigilar\n"))
-        val withEvolution = result.copy(abcdeResult = result.abcdeResult.copy(evolutionScore = 2f))
+        val withEvolution = result.copy(abcdeResult = result.abcdeResult.copy(evolution = measuredEvolution))
         val spanish = formatter.format(withEvolution, UserAbcdeInput(asymmetry = 1.5f), Date(0), Locale("es", "ES"))
         assertTrue(spanish.contains("- Evolución: 2.0/3"))
         assertTrue(spanish.contains("- Asimetría: 1,5/2"))
@@ -129,11 +172,12 @@ class AnalysisRecordFactoryTest {
         val context = com.monsteraltech.skincare.analysis.model.LesionMetadata(45,
             com.monsteraltech.skincare.analysis.model.AnalysisSex.FEMALE,
             com.monsteraltech.skincare.analysis.model.AnatomicalSite.PALMS_SOLES)
-        val record = records.create(AnalysisOutcome.Complete(combinedResult().copy(modelIdentity = model)), "m-1",
+        val record = records.create(AnalysisOutcome.Complete(combinedResult(measuredEvolution).copy(modelIdentity = model)), "m-1",
             annotations.copy(bodyPartColorCode = "#123456",
                 bodyRegionId = com.monsteraltech.skincare.body.domain.BodyRegionId.TORSO,
                 userInput = UserAbcdeInput(1f, 2f, 3f, 4f, 1f), recordedContext = context))
         assertTrue(record.analysisMetadata.containsKey(ABCDEScores.DIAMETER_MEASUREMENT_KEY))
+        assertTrue(record.analysisMetadata.containsKey(AnalysisRecordFactory.EVOLUTION_COLOR_CHANGE_KEY))
         val validation = com.monsteraltech.skincare.body.mole.validation.AnalysisDataValidator.validateAnalysisData(record)
         assertTrue(validation.getErrorMessage(), validation.isValid)
     }

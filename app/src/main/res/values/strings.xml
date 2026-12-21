@@ -372,6 +372,7 @@
     <string name="abcde_diameter_info_title">D - Diámetro (0-5 puntos)</string>
     <string name="abcde_diameter_info_content">Evalúa el tamaño del lunar:\n\n• 0 puntos: &lt; 6mm (tamaño de borrador de lápiz)\n• 2 puntos: 6-10mm\n• 3 puntos: 10-15mm\n• 5 puntos: &gt; 15mm\n\nLunares mayores a 6mm requieren mayor atención, especialmente si han crecido recientemente.\n\nLa app todavía no mide el diámetro: sin una referencia física de tamaño en la foto, los píxeles no se pueden convertir a milímetros. Hasta entonces D no puntúa y el total se calcula con A, B y C.</string>
     <string name="analysis_diameter_not_measured">No medido</string>
+    <string name="analysis_evolution_not_comparable">No comparable</string>
 
     <string name="abcde_evolution_info_title">E - Evolución (0-3 puntos)</string>
     <string name="abcde_evolution_info_content" formatted="false">Evalúa cambios en el tiempo:\n\n• 0 puntos: Sin cambios significativos\n• 1 punto: Cambios leves (&lt; 50%)\n• 2 puntos: Cambios moderados (50-80%)\n• 3 puntos: Cambios significativos (&gt; 80%)\n\nSe consideran cambios en:\n• Tamaño • Color • Forma • Textura • Síntomas\n\nCualquier cambio en un lunar existente es motivo de consulta médica.</string>
