@@ -13,6 +13,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 import com.monsteraltech.skincare.R
 import com.monsteraltech.skincare.body.mole.model.AnalysisData
+import com.monsteraltech.skincare.body.mole.model.SavedEvolution
 import com.monsteraltech.skincare.body.mole.model.UserAbcdeInput
 import com.monsteraltech.skincare.body.mole.util.ImageLoadingUtil
 import com.monsteraltech.skincare.body.mole.util.RiskLevelTranslator
@@ -123,17 +124,7 @@ class AnalysisDetailActivity : AppCompatActivity() {
                 binding.diameterScore.text = "${String.format("%.1f", diameterScore)}/5"
                 binding.diameterProgress.progress = ((diameterScore / 5f) * 100).toInt()
             }
-            scores.evolutionScore?.let { evolutionScoreValue ->
-                if (evolutionScoreValue > 0f) {
-                    binding.evolutionLayout.visibility = View.VISIBLE
-                    binding.evolutionScore.text = "${String.format("%.1f", evolutionScoreValue)}/3"
-                    binding.evolutionProgress.progress = ((evolutionScoreValue / 3f) * 100).toInt()
-                } else {
-                    binding.evolutionLayout.visibility = View.GONE
-                }
-            } ?: run {
-                binding.evolutionLayout.visibility = View.GONE
-            }
+            SavedEvolution.of(analysis).bindTo(binding.evolutionLayout, binding.evolutionScore, binding.evolutionProgress)
             if (scores.totalScore > 0f) {
                 binding.abcdeTotalScore.text = "Score ABCDE Total: ${String.format("%.1f", scores.totalScore)}"
             } else {

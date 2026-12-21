@@ -17,6 +17,7 @@ import com.monsteraltech.skincare.body.mole.error.ErrorHandler
 import com.monsteraltech.skincare.body.mole.model.MoleData
 import com.monsteraltech.skincare.body.mole.model.ABCDEScores
 import com.monsteraltech.skincare.body.mole.model.AnalysisData
+import com.monsteraltech.skincare.body.mole.model.SavedEvolution
 import com.monsteraltech.skincare.body.mole.model.UserAbcdeInput
 import com.monsteraltech.skincare.body.mole.util.ImageLoadingUtil
 import com.monsteraltech.skincare.body.mole.util.RiskLevelTranslator
@@ -240,6 +241,8 @@ class MoleViewerActivity : AppCompatActivity() {
             binding.diameterScore.text = "${String.format("%.1f", diameterScore)}/5"
             binding.diameterProgress.progress = ((diameterScore / 5f) * 100).toInt()
         }
+
+        SavedEvolution.of(analysisData).bindTo(binding.evolutionLayout, binding.evolutionScore, binding.evolutionProgress)
 
         binding.abcdeTotalScore.text = if (scores.totalScore > 0f) {
             "Score ABCDE Total: ${String.format("%.1f", scores.totalScore)}"

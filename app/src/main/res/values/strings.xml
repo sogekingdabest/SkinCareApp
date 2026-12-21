@@ -375,7 +375,7 @@
     <string name="analysis_evolution_not_comparable">No comparable</string>
 
     <string name="abcde_evolution_info_title">E - Evolución (0-3 puntos)</string>
-    <string name="abcde_evolution_info_content" formatted="false">Evalúa cambios en el tiempo:\n\n• 0 puntos: Sin cambios significativos\n• 1 punto: Cambios leves (&lt; 50%)\n• 2 puntos: Cambios moderados (50-80%)\n• 3 puntos: Cambios significativos (&gt; 80%)\n\nSe consideran cambios en:\n• Tamaño • Color • Forma • Textura • Síntomas\n\nCualquier cambio en un lunar existente es motivo de consulta médica.</string>
+    <string name="abcde_evolution_info_content" formatted="false">Compara la foto nueva con la observación anterior del mismo lunar, si existe:\n\n• Alinea las dos fotos y compara la forma y el color del lunar.\n• El tamaño no se compara: sin una referencia física de escala en la foto no se distingue el crecimiento de un cambio de distancia.\n• Si las fotos no se pueden alinear con fiabilidad, la evolución queda como «No comparable», sin puntuación.\n\nPuntuación orientativa:\n• 0 puntos: Sin cambios por encima del margen de ruido de la comparación\n• 1 punto: Cambio de forma o de color\n• 2 puntos: Cambio de forma y de color\n• 3 puntos: Cambio claro de forma y de color\n\nAl valorarla tú, ten en cuenta también tamaño, textura y síntomas.\n\nCualquier cambio en un lunar existente es motivo de consulta médica.</string>
     <string name="error_empty_fields">Es necesario rellenar todos los campos.</string>
     <string name="error_password_mismatch">Las contraseñas no coinciden.</string>
     <string name="error_invalid_email">Correo no valido.</string>

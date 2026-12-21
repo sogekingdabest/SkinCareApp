@@ -33,6 +33,16 @@ data class ABCDEScores(
         const val DIAMETER_MEASUREMENT_KEY = "diameterMeasurement"
         const val DIAMETER_UNCALIBRATED = "UNCALIBRATED"
 
+        // Criterio E en metadatos: la puntuación va en su columna; el estado y el motivo, aquí.
+        const val EVOLUTION_STATUS_KEY = "evolutionStatus"
+        const val EVOLUTION_REASON_KEY = "evolutionReason"
+        const val EVOLUTION_BASELINE_KEY = "evolutionBaselineObservationId"
+        const val EVOLUTION_ALGORITHM_KEY = "evolutionAlgorithmVersion"
+        const val EVOLUTION_SHAPE_CHANGE_KEY = "evolutionShapeChange"
+        const val EVOLUTION_COLOR_CHANGE_KEY = "evolutionColorChange"
+        const val EVOLUTION_MEASURED = "MEASURED"
+        const val EVOLUTION_ABSTAINED = "ABSTAINED"
+
         fun fromMap(data: Map<String, Any>): ABCDEScores {
             return ABCDEScores(
                 asymmetryScore = (data["asymmetryScore"] as? Number)?.toFloat() ?: 0f,

@@ -83,7 +83,7 @@ class AnalysisRecordFactoryTest {
         assertEquals(result.combinedScore, record.combinedScore)
         assertEquals(result.abcdeResult.totalScore, record.abcdeScores.totalScore)
         assertNull(record.abcdeScores.evolutionScore)
-        assertFalse(record.analysisMetadata.containsKey(AnalysisRecordFactory.EVOLUTION_STATUS_KEY))
+        assertFalse(record.analysisMetadata.containsKey(ABCDEScores.EVOLUTION_STATUS_KEY))
         assertEquals(result.combinedRiskLevel.name, record.riskLevel)
         assertEquals(result.recommendation, record.recommendation)
         assertEquals("COMPLETE", record.analysisMetadata["analysisStatus"])
@@ -106,12 +106,12 @@ class AnalysisRecordFactoryTest {
         val record = records.create(AnalysisOutcome.Complete(combinedResult(measuredEvolution)), "mole-1", annotations)
         assertEquals(2f, record.abcdeScores.evolutionScore)
         val metadata = record.analysisMetadata
-        assertEquals(AnalysisRecordFactory.EVOLUTION_MEASURED, metadata[AnalysisRecordFactory.EVOLUTION_STATUS_KEY])
-        assertEquals("observation-0", metadata[AnalysisRecordFactory.EVOLUTION_BASELINE_KEY])
-        assertEquals("test-change-v1", metadata[AnalysisRecordFactory.EVOLUTION_ALGORITHM_KEY])
-        assertEquals(0.4, metadata[AnalysisRecordFactory.EVOLUTION_SHAPE_CHANGE_KEY])
-        assertEquals(0.35, metadata[AnalysisRecordFactory.EVOLUTION_COLOR_CHANGE_KEY])
-        assertFalse(metadata.containsKey(AnalysisRecordFactory.EVOLUTION_REASON_KEY))
+        assertEquals(ABCDEScores.EVOLUTION_MEASURED, metadata[ABCDEScores.EVOLUTION_STATUS_KEY])
+        assertEquals("observation-0", metadata[ABCDEScores.EVOLUTION_BASELINE_KEY])
+        assertEquals("test-change-v1", metadata[ABCDEScores.EVOLUTION_ALGORITHM_KEY])
+        assertEquals(0.4, metadata[ABCDEScores.EVOLUTION_SHAPE_CHANGE_KEY])
+        assertEquals(0.35, metadata[ABCDEScores.EVOLUTION_COLOR_CHANGE_KEY])
+        assertFalse(metadata.containsKey(ABCDEScores.EVOLUTION_REASON_KEY))
         assertTrue(record.analysisResult.contains("- Evolución: 2.0/3"))
     }
 
@@ -125,10 +125,10 @@ class AnalysisRecordFactoryTest {
         val record = records.create(AnalysisOutcome.Complete(combinedResult(abstained)), "mole-1", annotations)
         assertNull(record.abcdeScores.evolutionScore)
         val metadata = record.analysisMetadata
-        assertEquals(AnalysisRecordFactory.EVOLUTION_ABSTAINED, metadata[AnalysisRecordFactory.EVOLUTION_STATUS_KEY])
-        assertEquals("CHANGE_MEASUREMENT_FAILED", metadata[AnalysisRecordFactory.EVOLUTION_REASON_KEY])
-        assertEquals("observation-0", metadata[AnalysisRecordFactory.EVOLUTION_BASELINE_KEY])
-        assertFalse(metadata.containsKey(AnalysisRecordFactory.EVOLUTION_ALGORITHM_KEY))
+        assertEquals(ABCDEScores.EVOLUTION_ABSTAINED, metadata[ABCDEScores.EVOLUTION_STATUS_KEY])
+        assertEquals("CHANGE_MEASUREMENT_FAILED", metadata[ABCDEScores.EVOLUTION_REASON_KEY])
+        assertEquals("observation-0", metadata[ABCDEScores.EVOLUTION_BASELINE_KEY])
+        assertFalse(metadata.containsKey(ABCDEScores.EVOLUTION_ALGORITHM_KEY))
         assertTrue(record.analysisResult.contains("- Evolución: no calculada (no se pudo medir el cambio entre las dos fotos)"))
         assertFalse(record.analysisResult.contains("/3"))
     }
@@ -184,7 +184,7 @@ class AnalysisRecordFactoryTest {
                 bodyRegionId = com.monsteraltech.skincare.body.domain.BodyRegionId.TORSO,
                 userInput = UserAbcdeInput(1f, 2f, 3f, 4f, 1f), recordedContext = context))
         assertTrue(record.analysisMetadata.containsKey(ABCDEScores.DIAMETER_MEASUREMENT_KEY))
-        assertTrue(record.analysisMetadata.containsKey(AnalysisRecordFactory.EVOLUTION_COLOR_CHANGE_KEY))
+        assertTrue(record.analysisMetadata.containsKey(ABCDEScores.EVOLUTION_COLOR_CHANGE_KEY))
         val validation = com.monsteraltech.skincare.body.mole.validation.AnalysisDataValidator.validateAnalysisData(record)
         assertTrue(validation.getErrorMessage(), validation.isValid)
     }

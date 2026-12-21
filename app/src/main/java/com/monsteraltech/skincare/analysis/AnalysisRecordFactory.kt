@@ -65,30 +65,20 @@ class AnalysisRecordFactory @Inject constructor(private val reports: AnalysisRep
     private fun evolutionMetadata(evolution: EvolutionAssessment): Map<String, Any> = when (evolution) {
         EvolutionAssessment.NotRequested -> emptyMap()
         is EvolutionAssessment.Measured -> mapOf(
-            EVOLUTION_STATUS_KEY to EVOLUTION_MEASURED,
-            EVOLUTION_BASELINE_KEY to evolution.baselineObservationId,
-            EVOLUTION_ALGORITHM_KEY to evolution.changes.algorithmVersion,
-            EVOLUTION_SHAPE_CHANGE_KEY to evolution.changes.shapeChange,
-            EVOLUTION_COLOR_CHANGE_KEY to evolution.changes.colorChange
+            ABCDEScores.EVOLUTION_STATUS_KEY to ABCDEScores.EVOLUTION_MEASURED,
+            ABCDEScores.EVOLUTION_BASELINE_KEY to evolution.baselineObservationId,
+            ABCDEScores.EVOLUTION_ALGORITHM_KEY to evolution.changes.algorithmVersion,
+            ABCDEScores.EVOLUTION_SHAPE_CHANGE_KEY to evolution.changes.shapeChange,
+            ABCDEScores.EVOLUTION_COLOR_CHANGE_KEY to evolution.changes.colorChange
         )
         is EvolutionAssessment.Abstained -> mapOf(
-            EVOLUTION_STATUS_KEY to EVOLUTION_ABSTAINED,
-            EVOLUTION_REASON_KEY to evolution.assessment.reason.name
-        ) + (evolution.assessment.baselineObservationId?.let { mapOf(EVOLUTION_BASELINE_KEY to it) } ?: emptyMap())
+            ABCDEScores.EVOLUTION_STATUS_KEY to ABCDEScores.EVOLUTION_ABSTAINED,
+            ABCDEScores.EVOLUTION_REASON_KEY to evolution.assessment.reason.name
+        ) + (evolution.assessment.baselineObservationId
+            ?.let { mapOf(ABCDEScores.EVOLUTION_BASELINE_KEY to it) } ?: emptyMap())
     }
 
     private fun diameterMeasurement(details: ABCDEAnalyzerOpenCV.DiameterDetails): String = when (details) {
         is ABCDEAnalyzerOpenCV.DiameterDetails.Uncalibrated -> ABCDEScores.DIAMETER_UNCALIBRATED
-    }
-
-    companion object {
-        const val EVOLUTION_STATUS_KEY = "evolutionStatus"
-        const val EVOLUTION_REASON_KEY = "evolutionReason"
-        const val EVOLUTION_BASELINE_KEY = "evolutionBaselineObservationId"
-        const val EVOLUTION_ALGORITHM_KEY = "evolutionAlgorithmVersion"
-        const val EVOLUTION_SHAPE_CHANGE_KEY = "evolutionShapeChange"
-        const val EVOLUTION_COLOR_CHANGE_KEY = "evolutionColorChange"
-        const val EVOLUTION_MEASURED = "MEASURED"
-        const val EVOLUTION_ABSTAINED = "ABSTAINED"
     }
 }
