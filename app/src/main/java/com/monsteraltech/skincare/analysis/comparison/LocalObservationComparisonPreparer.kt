@@ -56,17 +56,16 @@ class LocalObservationComparisonPreparer @Inject constructor(
                         currentBitmap = currentBitmap,
                         qualityAssessment = assessment
                     )
-                is ObservationComparability.NotComparable -> {
-                    baselineBitmap.recycle()
-                    PreparedObservationComparison(assessment)
-                }
+                is ObservationComparability.NotComparable ->
+                    PreparedObservationComparison.Abstained(assessment)
             }
         } catch (cancellation: CancellationException) {
-            baselineBitmap.recycle()
             throw cancellation
         } catch (error: Exception) {
-            baselineBitmap.recycle()
             unreadable(baseline, error.message)
+        } finally {
+            // Los cambios ya están medidos: la imagen base no se retiene.
+            baselineBitmap.recycle()
         }
     }
 
@@ -84,13 +83,12 @@ class LocalObservationComparisonPreparer @Inject constructor(
         ) {
             is LesionPairRegistrationResult.Registered -> {
                 if (evaluateRegistration(registration.metrics)) {
-                    PreparedObservationComparison(
+                    PreparedObservationComparison.Ready(
                         assessment = qualityAssessment,
-                        baselineBitmap = baselineBitmap,
-                        registrationMetrics = registration.metrics
+                        registrationMetrics = registration.metrics,
+                        changes = registration.changes
                     )
                 } else {
-                    baselineBitmap.recycle()
                     notComparable(
                         baseline = baseline,
                         reason = ObservationComparability.Reason
@@ -102,7 +100,6 @@ class LocalObservationComparisonPreparer @Inject constructor(
                 }
             }
             is LesionPairRegistrationResult.Failed -> {
-                baselineBitmap.recycle()
                 val reason = when (registration.stage) {
                     LesionPairRegistrationResult.FailureStage
                         .BASELINE_SEGMENTATION ->
@@ -115,6 +112,9 @@ class LocalObservationComparisonPreparer @Inject constructor(
                     LesionPairRegistrationResult.FailureStage.REGISTRATION ->
                         ObservationComparability.Reason
                             .REGISTRATION_UNRELIABLE
+                    LesionPairRegistrationResult.FailureStage.CHANGE_MEASUREMENT ->
+                        ObservationComparability.Reason
+                            .CHANGE_MEASUREMENT_FAILED
                 }
                 notComparable(baseline, reason, registration.detail)
             }
@@ -157,7 +157,7 @@ class LocalObservationComparisonPreparer @Inject constructor(
         baseline: MoleObservation,
         reason: ObservationComparability.Reason,
         detail: String?
-    ) = PreparedObservationComparison(
+    ) = PreparedObservationComparison.Abstained(
         assessment = ObservationComparability.NotComparable(
             reason = reason,
             baselineObservationId = baseline.id,

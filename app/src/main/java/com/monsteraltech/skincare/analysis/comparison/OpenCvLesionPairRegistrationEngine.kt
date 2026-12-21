@@ -1,6 +1,7 @@
 package com.monsteraltech.skincare.analysis.comparison
 
 import android.graphics.Bitmap
+import com.monsteraltech.skincare.body.mole.domain.model.LesionChangeMeasurements
 import com.monsteraltech.skincare.body.mole.domain.model.LesionRegistrationMetrics
 import com.monsteraltech.skincare.di.DefaultDispatcher
 import kotlinx.coroutines.CancellationException
@@ -10,6 +11,8 @@ import org.opencv.android.Utils
 import org.opencv.core.Core
 import org.opencv.core.CvType
 import org.opencv.core.Mat
+import org.opencv.core.MatOfFloat
+import org.opencv.core.MatOfInt
 import org.opencv.core.MatOfPoint
 import org.opencv.core.Point
 import org.opencv.core.Rect
@@ -26,6 +29,10 @@ import javax.inject.Inject
 /**
  * Segmenta cada captura y registra la máscara base sobre la actual mediante
  * una transformación de similitud (traslación, escala y rotación).
+ *
+ * Con las mismas segmentaciones mide los cambios de forma y color del par
+ * registrado. El cambio de tamaño queda fuera porque la escala aplicada absorbe
+ * la diferencia de distancia de la cámara entre capturas.
  */
 class OpenCvLesionPairRegistrationEngine @Inject constructor(
     @DefaultDispatcher private val dispatcher: CoroutineDispatcher
@@ -52,7 +59,9 @@ class OpenCvLesionPairRegistrationEngine @Inject constructor(
                 )
 
             registerSegmentations(
+                baselineImage = baselineImage,
                 baseline = baselineSegmentation,
+                currentImage = currentImage,
                 current = currentSegmentation
             )
         } catch (cancellation: CancellationException) {
@@ -278,7 +287,9 @@ class OpenCvLesionPairRegistrationEngine @Inject constructor(
     }
 
     private fun registerSegmentations(
+        baselineImage: Mat,
         baseline: Segmentation,
+        currentImage: Mat,
         current: Segmentation
     ): LesionPairRegistrationResult {
         val appliedScale = sqrt(
@@ -339,6 +350,8 @@ class OpenCvLesionPairRegistrationEngine @Inject constructor(
                 current.centroid.x - baseline.centroid.x,
                 current.centroid.y - baseline.centroid.y
             ) / hypot(PROCESSING_SIDE.toDouble(), PROCESSING_SIDE.toDouble())
+            val alignedMaskIou =
+                Core.countNonZero(intersection).toDouble() / unionPixels
             val metrics = LesionRegistrationMetrics(
                 algorithmVersion = ALGORITHM_VERSION,
                 baselineAreaFraction = baseline.areaFraction,
@@ -346,15 +359,83 @@ class OpenCvLesionPairRegistrationEngine @Inject constructor(
                 originalCentroidDistance = centroidDistance,
                 appliedScale = appliedScale,
                 appliedRotationDegrees = rotation,
-                alignedMaskIou =
-                    Core.countNonZero(intersection).toDouble() / unionPixels
+                alignedMaskIou = alignedMaskIou
             )
-            return LesionPairRegistrationResult.Registered(metrics)
+            val shapeChange = 1.0 - alignedMaskIou
+            val colorChange = colorChange(
+                baselineImage = baselineImage,
+                baselineMask = baseline.mask,
+                currentImage = currentImage,
+                currentMask = current.mask
+            )
+            if (shapeChange !in 0.0..1.0 || colorChange !in 0.0..1.0) {
+                return LesionPairRegistrationResult.Failed(
+                    LesionPairRegistrationResult.FailureStage.CHANGE_MEASUREMENT,
+                    "Cambios no válidos: forma=$shapeChange, color=$colorChange"
+                )
+            }
+            return LesionPairRegistrationResult.Registered(
+                metrics = metrics,
+                changes = LesionChangeMeasurements(
+                    algorithmVersion = CHANGE_ALGORITHM_VERSION,
+                    shapeChange = shapeChange,
+                    colorChange = colorChange
+                )
+            )
         } finally {
             transform.release()
             alignedBaselineMask.release()
             intersection.release()
             union.release()
+        }
+    }
+
+    /**
+     * Distancia entre las distribuciones de tono y saturación de cada lesión.
+     * Se excluye el brillo (V) para no confundir exposición con cambio de color.
+     * Un valor no finito (p. ej. histograma vacío) se devuelve como NaN.
+     */
+    private fun colorChange(
+        baselineImage: Mat,
+        baselineMask: Mat,
+        currentImage: Mat,
+        currentMask: Mat
+    ): Double {
+        val baselineHistogram = hueSaturationHistogram(baselineImage, baselineMask)
+        val currentHistogram = hueSaturationHistogram(currentImage, currentMask)
+        try {
+            val correlation = Imgproc.compareHist(
+                baselineHistogram,
+                currentHistogram,
+                Imgproc.HISTCMP_CORREL
+            )
+            if (!correlation.isFinite()) return Double.NaN
+            return (1.0 - correlation).coerceIn(0.0, 1.0)
+        } finally {
+            baselineHistogram.release()
+            currentHistogram.release()
+        }
+    }
+
+    private fun hueSaturationHistogram(image: Mat, mask: Mat): Mat {
+        val hsv = Mat()
+        val histogram = Mat()
+        val channels = MatOfInt(0, 1)
+        val bins = MatOfInt(HUE_BINS, SATURATION_BINS)
+        val ranges = MatOfFloat(0f, 180f, 0f, 256f)
+        try {
+            Imgproc.cvtColor(image, hsv, Imgproc.COLOR_BGR2HSV)
+            Imgproc.calcHist(listOf(hsv), channels, mask, histogram, bins, ranges)
+            Core.normalize(histogram, histogram, 0.0, 1.0, Core.NORM_MINMAX)
+            return histogram
+        } catch (error: Exception) {
+            histogram.release()
+            throw error
+        } finally {
+            hsv.release()
+            channels.release()
+            bins.release()
+            ranges.release()
         }
     }
 
@@ -386,6 +467,9 @@ class OpenCvLesionPairRegistrationEngine @Inject constructor(
 
     private companion object {
         const val ALGORITHM_VERSION = "opencv-similarity-v1"
+        const val CHANGE_ALGORITHM_VERSION = "opencv-registered-shape-hs-colour-v1"
+        const val HUE_BINS = 50
+        const val SATURATION_BINS = 60
         const val PROCESSING_SIDE = 512
         const val MORPHOLOGY_SIZE = 7
         const val MIN_CONTOUR_POINTS = 12L
