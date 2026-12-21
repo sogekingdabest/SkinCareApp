@@ -26,7 +26,8 @@ class AnalysisRecordFactory @Inject constructor(private val reports: AnalysisRep
             evolutionScore = result.abcdeResult.evolutionScore,
             totalScore = result.abcdeResult.totalScore
         )
-        val metadata = mapOf(
+        val metadata = evolutionMetadata(result.abcdeResult.evolution) + mapOf(
+            ABCDEScores.DIAMETER_MEASUREMENT_KEY to diameterMeasurement(result.abcdeResult.details.diameterDetails),
             "analysisStatus" to "COMPLETE",
             "aiAvailable" to true,
             "abcdeAvailable" to true,
@@ -57,4 +58,27 @@ class AnalysisRecordFactory @Inject constructor(private val reports: AnalysisRep
         )
     }
 
+    /**
+     * Resultado del criterio E sin entidad nueva ni migración: la puntuación va
+     * en su columna y el estado, el motivo y la medida van en los metadatos.
+     */
+    private fun evolutionMetadata(evolution: EvolutionAssessment): Map<String, Any> = when (evolution) {
+        EvolutionAssessment.NotRequested -> emptyMap()
+        is EvolutionAssessment.Measured -> mapOf(
+            ABCDEScores.EVOLUTION_STATUS_KEY to ABCDEScores.EVOLUTION_MEASURED,
+            ABCDEScores.EVOLUTION_BASELINE_KEY to evolution.baselineObservationId,
+            ABCDEScores.EVOLUTION_ALGORITHM_KEY to evolution.changes.algorithmVersion,
+            ABCDEScores.EVOLUTION_SHAPE_CHANGE_KEY to evolution.changes.shapeChange,
+            ABCDEScores.EVOLUTION_COLOR_CHANGE_KEY to evolution.changes.colorChange
+        )
+        is EvolutionAssessment.Abstained -> mapOf(
+            ABCDEScores.EVOLUTION_STATUS_KEY to ABCDEScores.EVOLUTION_ABSTAINED,
+            ABCDEScores.EVOLUTION_REASON_KEY to evolution.assessment.reason.name
+        ) + (evolution.assessment.baselineObservationId
+            ?.let { mapOf(ABCDEScores.EVOLUTION_BASELINE_KEY to it) } ?: emptyMap())
+    }
+
+    private fun diameterMeasurement(details: ABCDEAnalyzerOpenCV.DiameterDetails): String = when (details) {
+        is ABCDEAnalyzerOpenCV.DiameterDetails.Uncalibrated -> ABCDEScores.DIAMETER_UNCALIBRATED
+    }
 }

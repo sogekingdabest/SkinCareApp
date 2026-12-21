@@ -1,5 +1,6 @@
 package com.monsteraltech.skincare.body.mole.model
 
+import com.monsteraltech.skincare.analysis.AbcdeScoring
 import kotlin.math.abs
 
 /**
@@ -15,16 +16,19 @@ data class UserAbcdeInput(
     val evolution: Float = 0f
 ) {
     /**
-     * Score total con la misma ponderación que usa el análisis automático:
-     * la evolución actúa como multiplicador sobre el resto de criterios.
+     * Total A–D del usuario con la ponderación del análisis automático
+     * ([AbcdeScoring.totalScore]). La evolución no entra en el total, igual
+     * que en la app, donde solo pesa en la puntuación combinada.
      */
-    fun total(): Float {
-        var total = (asymmetry * 1.3f) + (border * 0.1f) + (color * 0.5f) + (diameter * 0.5f)
-        if (evolution > 0f) {
-            total *= (1 + evolution * 0.2f)
-        }
-        return total
-    }
+    fun total(): Float = AbcdeScoring.totalScore(asymmetry, border, color, diameter)
+
+    /**
+     * Total en la misma escala que el de la app, para compararlos. Si la app
+     * no midió el diámetro ([appDiameterScore] null), el D del usuario también
+     * queda fuera y el total se renormaliza igual que el de la app.
+     */
+    fun totalComparableTo(appDiameterScore: Float?): Float =
+        AbcdeScoring.totalScore(asymmetry, border, color, diameter.takeIf { appDiameterScore != null })
 
     /** Claves de metadatos con las que se persiste en el historial local. */
     fun toMetadataMap(): Map<String, Any> = mapOf(

@@ -26,7 +26,9 @@ class LocalObservationStore @Inject constructor(private val database: SkinCareDa
         dao.upsertMole(withSummary(current, saved, dao.countAnalyses(userId, moleId)))
     }
 
-    private fun withSummary(current: MoleEntity, saved: AnalysisEntity, count: Int) = current.copy(
+    private fun withSummary(current: MoleEntity, saved: AnalysisEntity, count: Int): MoleEntity {
+        val scores = mapper.summaryScores(saved)
+        return current.copy(
             currentAnalysisId = saved.id,
             description = saved.description,
             imagePath = saved.imagePath,
@@ -38,10 +40,11 @@ class LocalObservationStore @Inject constructor(private val database: SkinCareDa
             aiProbability = saved.aiProbability.toDouble(), aiConfidence = saved.aiConfidence.toDouble(),
             riskLevel = saved.riskLevel, combinedScore = saved.combinedScore.toDouble(),
             abcdeAsymmetry = saved.asymmetryScore.toDouble(), abcdeBorder = saved.borderScore.toDouble(),
-            abcdeColor = saved.colorScore.toDouble(), abcdeDiameter = saved.diameterScore.toDouble(),
-            abcdeTotalScore = saved.totalScore.toDouble(), recommendation = saved.recommendation,
+            abcdeColor = saved.colorScore.toDouble(), abcdeDiameter = scores.diameterScore?.toDouble(),
+            abcdeTotalScore = scores.totalScore.toDouble(), recommendation = saved.recommendation,
             analysisMetadataJson = saved.analysisMetadataJson
         )
+    }
 
     suspend fun current(userId: String, moleId: String, analysisId: String? = null): Snapshot = database.withTransaction {
         val mole = dao.getMole(userId, moleId) ?: throw NoSuchElementException("Lunar no encontrado")

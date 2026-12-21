@@ -66,8 +66,10 @@ object AnalysisDataValidator {
         if (scores.colorScore < 0f || scores.colorScore > 10f) {
             errors.add("Score de color debe estar entre 0 y 10")
         }
-        if (scores.diameterScore < 0f || scores.diameterScore > 10f) {
-            errors.add("Score de diámetro debe estar entre 0 y 10")
+        scores.diameterScore?.let { diameterScore ->
+            if (diameterScore < 0f || diameterScore > 10f) {
+                errors.add("Score de diámetro debe estar entre 0 y 10")
+            }
         }
         scores.evolutionScore?.let { evolutionScore ->
             if (evolutionScore < 0f || evolutionScore > 10f) {

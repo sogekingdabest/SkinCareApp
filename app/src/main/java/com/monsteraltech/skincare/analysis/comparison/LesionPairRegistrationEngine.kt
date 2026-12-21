@@ -1,6 +1,7 @@
 package com.monsteraltech.skincare.analysis.comparison
 
 import android.graphics.Bitmap
+import com.monsteraltech.skincare.body.mole.domain.model.LesionChangeMeasurements
 import com.monsteraltech.skincare.body.mole.domain.model.LesionRegistrationMetrics
 
 interface LesionPairRegistrationEngine {
@@ -11,8 +12,10 @@ interface LesionPairRegistrationEngine {
 }
 
 sealed interface LesionPairRegistrationResult {
+    /** Registro calculado y cambios medidos sobre ese mismo par alineado. */
     data class Registered(
-        val metrics: LesionRegistrationMetrics
+        val metrics: LesionRegistrationMetrics,
+        val changes: LesionChangeMeasurements
     ) : LesionPairRegistrationResult
 
     data class Failed(
@@ -23,6 +26,7 @@ sealed interface LesionPairRegistrationResult {
     enum class FailureStage {
         BASELINE_SEGMENTATION,
         CURRENT_SEGMENTATION,
-        REGISTRATION
+        REGISTRATION,
+        CHANGE_MEASUREMENT
     }
 }

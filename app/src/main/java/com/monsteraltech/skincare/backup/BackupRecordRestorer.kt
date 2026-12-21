@@ -3,6 +3,7 @@ package com.monsteraltech.skincare.backup
 import com.monsteraltech.skincare.body.data.LegacyBodyRegionMapping
 import androidx.room.withTransaction
 import com.monsteraltech.skincare.body.mole.data.local.AnalysisEntity
+import com.monsteraltech.skincare.body.mole.data.local.LocalMoleMapper
 import com.monsteraltech.skincare.body.mole.data.local.MoleEntity
 import com.monsteraltech.skincare.body.mole.data.local.SkinCareDatabase
 import com.monsteraltech.skincare.data.image.PrivateImageStore
@@ -15,6 +16,7 @@ class BackupRecordRestorer @Inject constructor(
     private val images: PrivateImageStore
 ) {
     private val dao = database.moleDao()
+    private val mapper = LocalMoleMapper()
 
     internal suspend fun merge(ownerId: String, payload: BackupPayload, imagePaths: Map<String, String>): CommittedRestore =
         database.withTransaction {
@@ -64,8 +66,10 @@ class BackupRecordRestorer @Inject constructor(
                     aiProbability = current.aiProbability.toDouble(), aiConfidence = current.aiConfidence.toDouble(),
                     riskLevel = current.riskLevel, combinedScore = current.combinedScore.toDouble(),
                     abcdeAsymmetry = current.asymmetryScore.toDouble(), abcdeBorder = current.borderScore.toDouble(),
-                    abcdeColor = current.colorScore.toDouble(), abcdeDiameter = current.diameterScore.toDouble(),
-                    abcdeTotalScore = current.totalScore.toDouble(), recommendation = current.recommendation,
+                    abcdeColor = current.colorScore.toDouble(),
+                    abcdeDiameter = mapper.summaryScores(current).diameterScore?.toDouble(),
+                    abcdeTotalScore = mapper.summaryScores(current).totalScore.toDouble(),
+                    recommendation = current.recommendation,
                     analysisMetadataJson = current.analysisMetadataJson
                 )
                 dao.upsertMole(summary)

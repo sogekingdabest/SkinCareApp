@@ -1,13 +1,11 @@
 package com.monsteraltech.skincare.analysis
 
-import android.content.Context
 import android.graphics.Bitmap
 import android.util.Log
 import org.opencv.android.Utils
 import org.opencv.core.Core
 import org.opencv.core.CvType
 import org.opencv.core.Mat
-import org.opencv.core.MatOfFloat
 import org.opencv.core.MatOfInt
 import org.opencv.core.MatOfInt4
 import org.opencv.core.MatOfPoint
@@ -20,11 +18,19 @@ import org.opencv.core.TermCriteria
 import org.opencv.imgproc.Imgproc
 import kotlin.math.abs
 import kotlin.math.atan2
-import kotlin.math.ln
 import kotlin.math.pow
 import kotlin.math.sqrt
 
-class ABCDEAnalyzerOpenCV(private val context: Context) {
+/**
+ * Criterios ABCDE sobre una única captura. E no se calcula aquí: llega ya
+ * resuelta como [EvolutionAssessment] (pareja registrada o abstención) y solo
+ * se puntúa.
+ *
+ * No depende de la pantalla ni del dispositivo: sin una referencia física de
+ * escala en la foto no existe conversión de píxeles a milímetros, así que el
+ * diámetro se informa como [DiameterDetails.Uncalibrated] y no puntúa.
+ */
+class ABCDEAnalyzerOpenCV {
     companion object {
         private const val TAG = "ABCDEAnalyzerOpenCV"
         const val BLUR_SIZE = 5
@@ -34,18 +40,22 @@ class ABCDEAnalyzerOpenCV(private val context: Context) {
             val asymmetryScore: Float,
             val borderScore: Float,
             val colorScore: Float,
-            val diameterScore: Float,
-            val evolutionScore: Float?,
             val totalScore: Float,
             val riskLevel: RiskLevel,
-            val details: ABCDEDetails
-    )
+            val details: ABCDEDetails,
+            val evolution: EvolutionAssessment = EvolutionAssessment.NotRequested
+    ) {
+        /** Puntuación D (0–5), o null mientras el diámetro no esté calibrado. */
+        val diameterScore: Float? get() = details.diameterDetails.score
+
+        /** Puntuación E (0–3), o null si no se ha pedido o no era comparable. */
+        val evolutionScore: Float? get() = evolution.score
+    }
     data class ABCDEDetails(
             val asymmetryDetails: AsymmetryDetails,
             val borderDetails: BorderDetails,
             val colorDetails: ColorDetails,
-            val diameterDetails: DiameterDetails,
-            val evolutionDetails: EvolutionDetails?
+            val diameterDetails: DiameterDetails
     )
     data class AsymmetryDetails(
             val horizontalAsymmetry: Float,
@@ -64,13 +74,26 @@ class ABCDEAnalyzerOpenCV(private val context: Context) {
             val hasRedBlueCombination: Boolean,
             val description: String
     )
-    data class DiameterDetails(val diameterMm: Float, val areaPx: Int, val description: String)
-    data class EvolutionDetails(
-            val sizeChange: Float,
-            val colorChange: Float,
-            val shapeChange: Float,
-            val description: String
-    )
+    /**
+     * Medida del diámetro. Hoy solo existe el estado sin calibrar: los píxeles
+     * de la foto no tienen relación conocida con los milímetros de la piel.
+     * La calibración con una referencia física añadirá su propio estado.
+     */
+    sealed interface DiameterDetails {
+        /** Puntuación D (0–5), o null si no hay medida en milímetros. */
+        val score: Float?
+        val description: String
+
+        /** Tamaño aparente en la imagen analizada; no se convierte a mm. */
+        data class Uncalibrated(
+                val apparentDiameterPx: Float,
+                val areaPx: Int
+        ) : DiameterDetails {
+            override val score: Float? get() = null
+            override val description: String
+                get() = "No medido: falta una referencia física de escala en la foto"
+        }
+    }
     enum class RiskLevel {
         VERY_LOW,
         LOW,
@@ -81,8 +104,7 @@ class ABCDEAnalyzerOpenCV(private val context: Context) {
 
     fun analyzeMole(
             bitmap: Bitmap,
-            previousBitmap: Bitmap? = null,
-            pixelDensity: Float = 1.0f
+            evolution: EvolutionAssessment = EvolutionAssessment.NotRequested
     ): ABCDEResult {
         Log.d(TAG, "Iniciando análisis ABCDE con OpenCV")
         val mat = Mat()
@@ -111,32 +133,18 @@ class ABCDEAnalyzerOpenCV(private val context: Context) {
             val asymmetry = analyzeAsymmetry(lesionMask, lesionContour)
             val border = analyzeBorder(lesionContour)
             val color = analyzeColor(mat, lesionMask)
-            val diameter = analyzeDiameter(lesionContour, pixelDensity)
-            val evolution = previousBitmap?.let {
-                val previous = Mat()
-                try {
-                    Utils.bitmapToMat(it, previous)
-                    analyzeEvolution(mat, previous)
-                } finally {
-                    previous.release()
-                }
-            }
+            val diameter = analyzeDiameter(lesionContour)
             val asymmetryScore = calculateAsymmetryScore(asymmetry)
             val borderScore = calculateBorderScore(border)
             val colorScore = calculateColorScore(color)
-            val diameterScore = calculateDiameterScore(diameter)
-            val evolutionScore = evolution?.let { calculateEvolutionScore(it) }
-            val totalScore = calculateTotalScore(asymmetryScore, borderScore, colorScore, diameterScore, evolutionScore)
-            if (listOfNotNull(asymmetryScore, borderScore, colorScore, diameterScore, evolutionScore, totalScore).any { !it.isFinite() }) {
+            val evolutionScore = evolution.score
+            // E no modifica el total A–D: solo pesa en la puntuación combinada.
+            val totalScore = AbcdeScoring.totalScore(asymmetryScore, borderScore, colorScore, diameter.score)
+            if (listOfNotNull(asymmetryScore, borderScore, colorScore, diameter.score, evolutionScore, totalScore).any { !it.isFinite() }) {
                 throw AnalysisError.ABCDEAnalysisError("Métricas ABCDE no válidas")
             }
-            val risk = when {
-                totalScore < 4.75f -> RiskLevel.LOW
-                totalScore < 6.8f -> RiskLevel.MEDIUM
-                else -> RiskLevel.HIGH
-            }
-            return ABCDEResult(asymmetryScore, borderScore, colorScore, diameterScore, evolutionScore, totalScore, risk,
-                ABCDEDetails(asymmetry, border, color, diameter, evolution))
+            return ABCDEResult(asymmetryScore, borderScore, colorScore, totalScore,
+                AbcdeScoring.riskLevel(totalScore), ABCDEDetails(asymmetry, border, color, diameter), evolution)
         } finally {
             contour?.release()
             mask?.release()
@@ -716,18 +724,12 @@ class ABCDEAnalyzerOpenCV(private val context: Context) {
                 (b2 * 255).toInt().coerceIn(0, 255)
         )
     }
-    private fun calculatePixelsPerMm(): Float {
-        val metrics = context.resources.displayMetrics
-        val averageDpi = (metrics.xdpi + metrics.ydpi) / 2f
-        val validatedDpi =
-                when {
-                    averageDpi < 120f -> 160f
-                    averageDpi > 700f -> 450f
-                    else -> averageDpi
-                }
-        return validatedDpi / 25.4f
-    }
-    private fun analyzeDiameter(contour: MatOfPoint, scaleFactor: Float = 1.0f): DiameterDetails {
+    /**
+     * Diámetro aparente en píxeles: el mayor entre la distancia máxima del
+     * contorno y el diámetro del círculo de igual área. Sin calibración no se
+     * convierte a milímetros (ver [DiameterDetails.Uncalibrated]).
+     */
+    private fun analyzeDiameter(contour: MatOfPoint): DiameterDetails {
         return try {
             val points = contour.toArray()
             if (points.isEmpty()) {
@@ -756,112 +758,14 @@ class ABCDEAnalyzerOpenCV(private val context: Context) {
                 }
             }
             val equivalentDiameter = if (area > 0) sqrt(4 * area / Math.PI) else maxDistance
-            val diameterPx = maxOf(maxDistance, equivalentDiameter)
-            val pixelsPerMm = calculatePixelsPerMm()
-            val diameterMm = (diameterPx / (pixelsPerMm * scaleFactor)).toFloat()
-            val description =
-                    when {
-                        diameterMm < 6f -> "Diámetro pequeño (<6mm) - Bajo riesgo"
-                        diameterMm < 10f -> "Diámetro medio (6-10mm) - Vigilar crecimiento"
-                        diameterMm < 15f -> "Diámetro grande (10-15mm) - Evaluar con dermatólogo"
-                        else -> "Diámetro muy grande (>15mm) - Alto riesgo, consultar urgente"
-                    }
-            DiameterDetails(
-                    diameterMm = diameterMm,
-                    areaPx = area.toInt(),
-                    description = description
+            DiameterDetails.Uncalibrated(
+                    apparentDiameterPx = maxOf(maxDistance, equivalentDiameter).toFloat(),
+                    areaPx = area.toInt()
             )
         } catch (e: Exception) {
             Log.e(TAG, "Error en análisis de diámetro: ${e.message}")
             throw AnalysisError.ABCDEAnalysisError("Diámetro no disponible")
         }
-    }
-    private fun analyzeEvolution(currentMat: Mat, previousMat: Mat): EvolutionDetails {
-        return try {
-            val (alignedCurrent, alignedPrevious) = alignImages(currentMat, previousMat)
-            val (currentMask, currentContour) = segmentMole(alignedCurrent)
-            val (previousMask, previousContour) = segmentMole(alignedPrevious)
-            val currentArea = Imgproc.contourArea(currentContour)
-            val previousArea = Imgproc.contourArea(previousContour)
-            val sizeChange = ((currentArea - previousArea) / previousArea).toFloat()
-            val colorChange =
-                    compareColors(alignedCurrent, alignedPrevious, currentMask, previousMask)
-            val shapeChange = compareShapes(currentContour, previousContour)
-            val description = buildString {
-                if (abs(sizeChange) > 0.15f) {
-                    append("Cambio de tamaño del ${(abs(sizeChange) * 100).toInt()}%. ")
-                }
-                if (colorChange > 0.2f) {
-                    append("Cambio significativo en color. ")
-                }
-                if (shapeChange > 0.25f) {
-                    append("Cambio en forma detectado. ")
-                }
-                if (abs(sizeChange) < 0.05f && colorChange < 0.1f && shapeChange < 0.1f) {
-                    append("Sin cambios significativos.")
-                }
-            }
-            currentMask.release()
-            previousMask.release()
-            alignedCurrent.release()
-            alignedPrevious.release()
-            EvolutionDetails(sizeChange, colorChange, shapeChange, description)
-        } catch (e: Exception) {
-            Log.e(TAG, "Error en análisis de evolución: ${e.message}")
-            throw AnalysisError.ABCDEAnalysisError("Evolución no disponible")
-        }
-    }
-    private fun alignImages(img1: Mat, img2: Mat): Pair<Mat, Mat> {
-        val size =
-                Size(
-                        minOf(img1.cols(), img2.cols()).toDouble(),
-                        minOf(img1.rows(), img2.rows()).toDouble()
-                )
-        val resized1 = Mat()
-        val resized2 = Mat()
-        Imgproc.resize(img1, resized1, size)
-        Imgproc.resize(img2, resized2, size)
-        return Pair(resized1, resized2)
-    }
-    private fun compareColors(img1: Mat, img2: Mat, mask1: Mat, mask2: Mat): Float {
-        val hsv1 = Mat()
-        val hsv2 = Mat()
-        Imgproc.cvtColor(img1, hsv1, Imgproc.COLOR_BGR2HSV)
-        Imgproc.cvtColor(img2, hsv2, Imgproc.COLOR_BGR2HSV)
-        val histSize = MatOfInt(50, 60)
-        val ranges = MatOfFloat(0f, 180f, 0f, 256f)
-        val channels = MatOfInt(0, 1)
-        val hist1 = Mat()
-        val hist2 = Mat()
-        Imgproc.calcHist(listOf(hsv1), channels, mask1, hist1, histSize, ranges)
-        Imgproc.calcHist(listOf(hsv2), channels, mask2, hist2, histSize, ranges)
-        Core.normalize(hist1, hist1, 0.0, 1.0, Core.NORM_MINMAX)
-        Core.normalize(hist2, hist2, 0.0, 1.0, Core.NORM_MINMAX)
-        val correlation = Imgproc.compareHist(hist1, hist2, Imgproc.CV_COMP_CORREL)
-        hsv1.release()
-        hsv2.release()
-        hist1.release()
-        hist2.release()
-        return (1 - correlation).toFloat().coerceIn(0f, 1f)
-    }
-    private fun compareShapes(contour1: MatOfPoint, contour2: MatOfPoint): Float {
-        val moments1 = Imgproc.moments(contour1)
-        val moments2 = Imgproc.moments(contour2)
-        val huMoments1 = Mat()
-        val huMoments2 = Mat()
-        Imgproc.HuMoments(moments1, huMoments1)
-        Imgproc.HuMoments(moments2, huMoments2)
-        var distance = 0.0
-        for (i in 0 until 7) {
-            val m1 = huMoments1.get(i, 0)[0]
-            val m2 = huMoments2.get(i, 0)[0]
-            val logM1 = -1 * Math.signum(m1) * ln(abs(m1) + 1e-10)
-            val logM2 = -1 * Math.signum(m2) * ln(abs(m2) + 1e-10)
-            distance += abs(logM1 - logM2)
-        }
-        huMoments1.release()
-        huMoments2.release()
-        return (distance / 7).toFloat().coerceIn(0f, 1f)
     }
     private fun calculateAsymmetryScore(details: AsymmetryDetails): Float {
         val maxAsymmetry = maxOf(details.horizontalAsymmetry, details.verticalAsymmetry)
@@ -890,34 +794,6 @@ class ABCDEAnalyzerOpenCV(private val context: Context) {
         if (details.hasRedBlueCombination) score += 1f
 
         return minOf(6f, score)
-    }
-    private fun calculateDiameterScore(details: DiameterDetails): Float {
-        return when {
-            details.diameterMm < 6f -> 0f
-            details.diameterMm < 10f -> 2f
-            details.diameterMm < 15f -> 3f
-            else -> 5f
-        }
-    }
-    private fun calculateEvolutionScore(details: EvolutionDetails): Float {
-        val totalChange = abs(details.sizeChange) + details.colorChange + details.shapeChange
-        return when {
-            totalChange < 0.2f -> 0f
-            totalChange < 0.5f -> 1f
-            totalChange < 0.8f -> 2f
-            else -> 3f
-        }
-    }
-    private fun calculateTotalScore(
-            asymmetry: Float,
-            border: Float,
-            color: Float,
-            diameter: Float,
-            evolution: Float?
-    ): Float {
-        var score = (asymmetry * 1.3f) + (border * 0.1f) + (color * 0.5f) + (diameter * 0.5f)
-        evolution?.let { score *= (1 + it * 0.2f) }
-        return score
     }
     private fun Mat.toList(): List<DoubleArray> {
         val list = mutableListOf<DoubleArray>()
