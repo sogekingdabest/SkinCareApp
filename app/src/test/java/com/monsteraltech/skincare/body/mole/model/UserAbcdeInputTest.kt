@@ -1,5 +1,6 @@
 package com.monsteraltech.skincare.body.mole.model
 
+import com.monsteraltech.skincare.analysis.AbcdeScoring
 import com.monsteraltech.skincare.body.mole.model.UserAbcdeInput.Companion.ComparisonBucket
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -16,11 +17,29 @@ class UserAbcdeInputTest {
     }
 
     @Test
-    fun `la evolucion actua como multiplicador`() {
+    fun `la evolucion no cambia el total, igual que en la app`() {
         val base = UserAbcdeInput(asymmetry = 1f, border = 1f, color = 1f, diameter = 1f, evolution = 0f)
-        val withEvolution = base.copy(evolution = 2f)
-        // multiplicador: 1 + 2*0.2 = 1.4
-        assertEquals(base.total() * 1.4f, withEvolution.total(), 0.001f)
+        assertEquals(base.total(), base.copy(evolution = 3f).total(), 0f)
+    }
+
+    @Test
+    fun `sin D medido por la app el total del usuario usa su misma renormalizacion`() {
+        // El usuario coincide con la app en A, B y C y deja D a 0.
+        val input = UserAbcdeInput(asymmetry = 2f, border = 4f, color = 3f, diameter = 0f)
+        val appTotal = AbcdeScoring.totalScore(2f, 4f, 3f, diameter = null)
+
+        assertEquals(appTotal, input.totalComparableTo(appDiameterScore = null), 1e-5f)
+        assertEquals(ComparisonBucket.SIMILAR, UserAbcdeInput.comparisonBucket(appTotal, input.totalComparableTo(null)))
+        // Antes se comparaba la suma en bruto: 4,5 frente a 6,26, "algunas diferencias".
+        assertEquals(4.5f, input.total(), 1e-5f)
+        // Su D tampoco cuenta mientras la app no lo mida.
+        assertEquals(input.totalComparableTo(null), input.copy(diameter = 5f).totalComparableTo(null), 0f)
+    }
+
+    @Test
+    fun `con D medido por la app el total comparable es el total completo`() {
+        val input = UserAbcdeInput(asymmetry = 1f, border = 2f, color = 3f, diameter = 2f)
+        assertEquals(input.total(), input.totalComparableTo(appDiameterScore = 2f), 0f)
     }
 
     @Test

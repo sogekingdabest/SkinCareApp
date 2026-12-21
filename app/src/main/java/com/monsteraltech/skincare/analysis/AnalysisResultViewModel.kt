@@ -13,9 +13,11 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import com.monsteraltech.skincare.R
 import com.monsteraltech.skincare.analysis.comparison.ObservationComparisonPreparer
+import com.monsteraltech.skincare.analysis.comparison.PreparedObservationComparison
 import com.monsteraltech.skincare.body.mole.model.MoleData
 import com.monsteraltech.skincare.body.mole.model.UserAbcdeInput
 import com.monsteraltech.skincare.body.mole.domain.model.MoleObservation
+import com.monsteraltech.skincare.body.mole.domain.model.LesionChangeMeasurements
 import com.monsteraltech.skincare.body.mole.domain.model.LesionRegistrationMetrics
 import com.monsteraltech.skincare.body.mole.domain.model.ObservationComparability
 import com.monsteraltech.skincare.body.mole.domain.usecase.GetBaselineObservationUseCase
@@ -91,7 +93,8 @@ class AnalysisResultViewModel @Inject constructor(
         ) : ComparisonPreparationState
         data class Ready(
             val assessment: ObservationComparability.Comparable,
-            val registrationMetrics: LesionRegistrationMetrics
+            val registrationMetrics: LesionRegistrationMetrics,
+            val changes: LesionChangeMeasurements
         ) : ComparisonPreparationState
         data class Abstained(
             val assessment: ObservationComparability.NotComparable
@@ -134,7 +137,6 @@ class AnalysisResultViewModel @Inject constructor(
     private var captureOwner: String? = null
     private var analysisJob: Job? = null
     private var photoFile: File? = null
-    private var comparisonBaselineBitmap: Bitmap? = null
     private var analysisStarted = false
 
     val isProcessing: Boolean
@@ -155,7 +157,6 @@ class AnalysisResultViewModel @Inject constructor(
     fun startAnalysis(
         photoPath: String,
         isFrontCamera: Boolean,
-        pixelDensity: Float,
         targetMoleId: String? = null,
         captureId: String = this.captureId
     ) {
@@ -191,11 +192,10 @@ class AnalysisResultViewModel @Inject constructor(
                     throw cancellation
                 }
                 _capturedBitmap.value = bitmap
-                prepareComparison(bitmap, targetMoleId)
+                val evolution = prepareComparison(bitmap, targetMoleId).toEvolutionAssessment()
                 val outcome = imageAnalysisRunner.processImage(
                     bitmap = bitmap,
-                    previousBitmap = null,
-                    pixelDensity = pixelDensity,
+                    evolution = evolution,
                     config = AnalysisConfiguration.default(),
                     onProgress = { progress ->
                         _analysisState.update { current ->
@@ -224,12 +224,31 @@ class AnalysisResultViewModel @Inject constructor(
     }
 
     /**
-     * Prepara la pareja sin activar aún el cálculo de evolución.
+     * Prepara y registra la pareja con la observación anterior y devuelve el
+     * estado final (nunca [ComparisonPreparationState.Loading]).
      *
-     * Una abstención no bloquea el análisis de imagen individual.
+     * Una abstención no bloquea el análisis de imagen individual: llega al
+     * análisis como [EvolutionAssessment.Abstained], sin puntuación E.
      */
     @VisibleForTesting
     internal suspend fun prepareComparison(
+        currentBitmap: Bitmap,
+        targetMoleId: String?
+    ): ComparisonPreparationState {
+        resolveComparison(currentBitmap, targetMoleId)
+        return _comparisonPreparationState.value
+    }
+
+    private fun ComparisonPreparationState.toEvolutionAssessment(): EvolutionAssessment = when (this) {
+        is ComparisonPreparationState.Ready ->
+            EvolutionAssessment.Measured(assessment.baselineObservationId, changes)
+        is ComparisonPreparationState.Abstained -> EvolutionAssessment.Abstained(assessment)
+        // Loading no es un estado final; prepareComparison no lo devuelve.
+        ComparisonPreparationState.NotRequested,
+        is ComparisonPreparationState.Loading -> EvolutionAssessment.NotRequested
+    }
+
+    private suspend fun resolveComparison(
         currentBitmap: Bitmap,
         targetMoleId: String?
     ) {
@@ -245,54 +264,22 @@ class AnalysisResultViewModel @Inject constructor(
                 _comparisonPreparationState.value =
                     ComparisonPreparationState.Loading(baseline.id)
                 try {
-                    val prepared = comparisonPreparer.prepare(
-                        currentBitmap = currentBitmap,
-                        baseline = baseline
-                    )
-                    when (val assessment = prepared.assessment) {
-                        is ObservationComparability.Comparable -> {
-                            val decodedBaseline = prepared.baselineBitmap
-                            val registrationMetrics =
-                                prepared.registrationMetrics
-                            if (decodedBaseline == null) {
-                                _comparisonPreparationState.value =
-                                    ComparisonPreparationState.Abstained(
-                                        ObservationComparability.NotComparable(
-                                            reason = ObservationComparability.Reason
-                                                .BASELINE_IMAGE_UNREADABLE,
-                                            baselineObservationId = baseline.id,
-                                            detail = "No se conservó el bitmap base"
-                                        )
-                                    )
-                            } else if (registrationMetrics == null) {
-                                decodedBaseline.recycle()
-                                _comparisonPreparationState.value =
-                                    ComparisonPreparationState.Abstained(
-                                        ObservationComparability.NotComparable(
-                                            reason = ObservationComparability.Reason
-                                                .REGISTRATION_UNRELIABLE,
-                                            baselineObservationId = baseline.id,
-                                            detail = "No se obtuvieron métricas de registro"
-                                        )
-                                    )
-                            } else {
-                                comparisonBaselineBitmap
-                                    ?.takeIf { it !== decodedBaseline }
-                                    ?.recycle()
-                                comparisonBaselineBitmap = decodedBaseline
-                                _comparisonPreparationState.value =
-                                    ComparisonPreparationState.Ready(
-                                        assessment = assessment,
-                                        registrationMetrics =
-                                            registrationMetrics
-                                    )
-                            }
+                    _comparisonPreparationState.value =
+                        when (
+                            val prepared = comparisonPreparer.prepare(
+                                currentBitmap = currentBitmap,
+                                baseline = baseline
+                            )
+                        ) {
+                            is PreparedObservationComparison.Ready ->
+                                ComparisonPreparationState.Ready(
+                                    assessment = prepared.assessment,
+                                    registrationMetrics = prepared.registrationMetrics,
+                                    changes = prepared.changes
+                                )
+                            is PreparedObservationComparison.Abstained ->
+                                ComparisonPreparationState.Abstained(prepared.assessment)
                         }
-                        is ObservationComparability.NotComparable -> {
-                            _comparisonPreparationState.value =
-                                ComparisonPreparationState.Abstained(assessment)
-                        }
-                    }
                 } catch (cancellation: CancellationException) {
                     throw cancellation
                 } catch (error: Exception) {
@@ -516,12 +503,10 @@ class AnalysisResultViewModel @Inject constructor(
 
     override fun onCleared() {
         super.onCleared()
-        // Native operations finish before their interpreter and comparison image are released.
+        // Native operations finish before their interpreter and capture are released.
         val release = {
             _capturedBitmap.value?.recycle()
             _capturedBitmap.value = null
-            comparisonBaselineBitmap?.recycle()
-            comparisonBaselineBitmap = null
             imageAnalysisRunner.close()
         }
         analysisJob?.invokeOnCompletion { release() } ?: release()

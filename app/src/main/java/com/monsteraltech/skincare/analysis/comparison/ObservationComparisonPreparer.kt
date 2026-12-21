@@ -1,12 +1,14 @@
 package com.monsteraltech.skincare.analysis.comparison
 
 import android.graphics.Bitmap
+import com.monsteraltech.skincare.body.mole.domain.model.LesionChangeMeasurements
 import com.monsteraltech.skincare.body.mole.domain.model.LesionRegistrationMetrics
 import com.monsteraltech.skincare.body.mole.domain.model.MoleObservation
 import com.monsteraltech.skincare.body.mole.domain.model.ObservationComparability
 
 /**
- * Frontera Android que carga la captura base y obtiene sus métricas técnicas.
+ * Frontera Android que carga la captura base, la registra con la actual y mide
+ * sus cambios. La imagen base se libera antes de devolver el resultado.
  */
 interface ObservationComparisonPreparer {
     suspend fun prepare(
@@ -15,8 +17,15 @@ interface ObservationComparisonPreparer {
     ): PreparedObservationComparison
 }
 
-data class PreparedObservationComparison(
-    val assessment: ObservationComparability,
-    val baselineBitmap: Bitmap? = null,
-    val registrationMetrics: LesionRegistrationMetrics? = null
-)
+sealed interface PreparedObservationComparison {
+    /** Par comparable, registrado de forma fiable y con cambios medidos. */
+    data class Ready(
+        val assessment: ObservationComparability.Comparable,
+        val registrationMetrics: LesionRegistrationMetrics,
+        val changes: LesionChangeMeasurements
+    ) : PreparedObservationComparison
+
+    data class Abstained(
+        val assessment: ObservationComparability.NotComparable
+    ) : PreparedObservationComparison
+}

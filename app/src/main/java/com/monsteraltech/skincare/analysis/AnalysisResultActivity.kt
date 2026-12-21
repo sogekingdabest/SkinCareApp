@@ -11,6 +11,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.viewModels
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -95,7 +96,7 @@ class AnalysisResultActivity : AppCompatActivity() {
             captureArgs = CaptureArgs.read(intent, savedInstanceState, drafts)
             val args = requireNotNull(captureArgs)
             viewModel.startAnalysis(drafts.file(args.captureId).absolutePath, args.isFrontCamera,
-                resources.displayMetrics.density, args.moleId, args.captureId)
+                args.moleId, args.captureId)
         } catch (error: Exception) {
             showError(getString(R.string.analysis_image_load_error))
         }
@@ -402,14 +403,16 @@ class AnalysisResultActivity : AppCompatActivity() {
     }
 
     private fun updateUserTotalAndComparison() {
-        val userTotal = currentUserInput().total()
-        binding.userTotalScore.text = String.format("%.1f", userTotal)
-
-        val aiTotal = when (val state = viewModel.analysisState.value) {
-            is AnalysisResultViewModel.AnalysisState.Ready -> state.result.abcdeResult.totalScore
-            is AnalysisResultViewModel.AnalysisState.Partial -> (state.result.abcde as? AnalysisSignal.Available)?.value?.totalScore
+        val abcde = when (val state = viewModel.analysisState.value) {
+            is AnalysisResultViewModel.AnalysisState.Ready -> state.result.abcdeResult
+            is AnalysisResultViewModel.AnalysisState.Partial -> (state.result.abcde as? AnalysisSignal.Available)?.value
             else -> null
         }
+        // Mientras no hay resultado se muestra el total A–D completo del usuario.
+        val userTotal = abcde?.let { currentUserInput().totalComparableTo(it.diameterScore) }
+            ?: currentUserInput().total()
+        binding.userTotalScore.text = String.format("%.1f", userTotal)
+        val aiTotal = abcde?.totalScore
         if (aiTotal == null) {
             binding.comparisonText.setText(R.string.analysis_abcde_unavailable)
             return
@@ -480,8 +483,9 @@ class AnalysisResultActivity : AppCompatActivity() {
         binding.aiProbabilityText.text =
             ExperimentalScorePresentation.ai(result.aiProbability)
         explanationAdapter.setExplanations(result.explanations)
-        binding.historyButton.visibility =
-            if (result.abcdeResult.evolutionScore != null) View.VISIBLE else View.GONE
+        // El historial de evolución aún es un diálogo provisional; la pantalla
+        // de comparación antes/después lo sustituirá.
+        binding.historyButton.isVisible = false
         binding.aiTotalScore.text = String.format("%.1f", result.abcdeResult.totalScore)
         updateUserTotalAndComparison()
     }
@@ -548,14 +552,27 @@ class AnalysisResultActivity : AppCompatActivity() {
         binding.borderProgress.setProgress((abcdeResult.borderScore / 8f * 100).toInt(), true)
         binding.colorScore.text = String.format("%.1f/6", abcdeResult.colorScore)
         binding.colorProgress.setProgress((abcdeResult.colorScore / 6f * 100).toInt(), true)
-        binding.diameterScore.text = String.format("%.1f/5", abcdeResult.diameterScore)
-        binding.diameterProgress.setProgress((abcdeResult.diameterScore / 5f * 100).toInt(), true)
-        if (abcdeResult.evolutionScore != null) {
-            binding.evolutionLayout.visibility = View.VISIBLE
-            binding.evolutionScore.text = String.format("%.1f/3", abcdeResult.evolutionScore)
-            binding.evolutionProgress.setProgress((abcdeResult.evolutionScore / 3f * 100).toInt(), true)
+        val diameterScore = abcdeResult.diameterScore
+        binding.diameterProgress.isInvisible = diameterScore == null
+        if (diameterScore == null) {
+            binding.diameterScore.setText(R.string.analysis_diameter_not_measured)
         } else {
-            binding.evolutionLayout.visibility = View.GONE
+            binding.diameterScore.text = String.format("%.1f/5", diameterScore)
+            binding.diameterProgress.setProgress((diameterScore / 5f * 100).toInt(), true)
+        }
+        when (val evolution = abcdeResult.evolution) {
+            is EvolutionAssessment.Measured -> {
+                binding.evolutionLayout.isVisible = true
+                binding.evolutionProgress.isInvisible = false
+                binding.evolutionScore.text = String.format("%.1f/3", evolution.score)
+                binding.evolutionProgress.setProgress((evolution.score / 3f * 100).toInt(), true)
+            }
+            is EvolutionAssessment.Abstained -> {
+                binding.evolutionLayout.isVisible = true
+                binding.evolutionProgress.isInvisible = true
+                binding.evolutionScore.setText(R.string.analysis_evolution_not_comparable)
+            }
+            EvolutionAssessment.NotRequested -> binding.evolutionLayout.isVisible = false
         }
         binding.abcdeTotalScore.text = String.format("Score ABCDE: %.1f", abcdeResult.totalScore)
     }

@@ -19,7 +19,6 @@ class MelanomaAIDetector(private val context: Context) {
     @Volatile
     private var classifier: LesionClassifier? = null
     private val inferenceLock = Any()
-    private val abcdeAnalyzer = ABCDEAnalyzerOpenCV(context)
 
     init {
         loadModel()
@@ -53,24 +52,6 @@ class MelanomaAIDetector(private val context: Context) {
 
     enum class UrgencyLevel {
         ROUTINE, MONITOR, CONSULT, URGENT
-    }
-
-    /**
-     * Análisis completo: inferencia IA + criterios ABCDE combinados.
-     *
-     * @throws AnalysisError.AIModelError si el modelo no está disponible o la
-     * inferencia falla. En una app médica un fallo técnico nunca debe
-     * presentarse como un resultado de bajo riesgo: el llamador decide cómo
-     * degradar (p. ej. continuar solo con ABCDE informándolo al usuario).
-     */
-    fun analyzeMole(
-        bitmap: Bitmap,
-        previousBitmap: Bitmap? = null,
-        pixelDensity: Float = 1.0f
-    ): CombinedAnalysisResult {
-        val aiResult = runInference(bitmap)
-        val abcdeResult = abcdeAnalyzer.analyzeMole(bitmap, previousBitmap, pixelDensity)
-        return combineResults(aiResult.probability, aiResult.riskLevel, aiResult.confidence, abcdeResult, aiResult.modelIdentity)
     }
 
     /**
@@ -132,16 +113,18 @@ class MelanomaAIDetector(private val context: Context) {
         aiResult: AIInferenceResult,
         abcdeResult: ABCDEAnalyzerOpenCV.ABCDEResult
     ): Float {
-        val normalizedAbcdeScore = minOf(1f, abcdeResult.totalScore / 11.9f)
+        val normalizedAbcdeScore = AbcdeScoring.normalizedForCombination(abcdeResult.totalScore)
         var combinedScore = (aiResult.probability * AI_WEIGHT) +
                 (normalizedAbcdeScore * ABCDE_WEIGHT)
         if (abcdeResult.details.colorDetails.hasBlueWhite) {
             combinedScore *= 1.2f
         }
-        if (abcdeResult.diameterScore >= 3f) {
+        // Sin calibración no hay D: el ajuste por diámetro grande no se aplica.
+        if (abcdeResult.diameterScore?.let { it >= 3f } == true) {
             combinedScore *= 1.1f
         }
-        if (abcdeResult.evolutionScore != null && abcdeResult.evolutionScore > 2f) {
+        // Único punto donde pesa E: ni el total ABCDE ni la urgencia la cuentan.
+        if (abcdeResult.evolutionScore?.let { it > 2f } == true) {
             combinedScore *= 1.3f
         }
         if (abcdeResult.details.borderDetails.irregularityIndex > 0.3f) {
@@ -181,15 +164,22 @@ class MelanomaAIDetector(private val context: Context) {
         explanations.add(
             "$colorIcon Color: ${abcdeResult.details.colorDetails.description}"
         )
-        val diameterIcon = if (abcdeResult.diameterScore == 0f) "✅" else "⚠"
+        val diameterIcon = when (abcdeResult.diameterScore) {
+            null -> "ℹ"
+            0f -> "✅"
+            else -> "⚠"
+        }
         explanations.add(
             "$diameterIcon Diámetro: ${abcdeResult.details.diameterDetails.description}"
         )
-        abcdeResult.details.evolutionDetails?.let { evolution ->
-            val evolutionIcon = if (abcdeResult.evolutionScore!! <= 1) "✓" else "⚠"
-            explanations.add(
-                "$evolutionIcon Evolución: ${evolution.description}"
-            )
+        when (val evolution = abcdeResult.evolution) {
+            is EvolutionAssessment.Measured -> {
+                val evolutionIcon = if (evolution.score <= 1f) "✓" else "⚠"
+                explanations.add("$evolutionIcon Evolución: ${evolution.description}")
+            }
+            is EvolutionAssessment.Abstained ->
+                explanations.add("ℹ Evolución: ${evolution.description}")
+            EvolutionAssessment.NotRequested -> Unit
         }
         return explanations
     }
@@ -232,7 +222,7 @@ class MelanomaAIDetector(private val context: Context) {
             RiskLevel.MEDIUM -> {
                 buildString {
                     append("⚠️ Riesgo moderado detectado. ")
-                    if (abcdeResult.evolutionScore != null && abcdeResult.evolutionScore > 1) {
+                    if (abcdeResult.evolutionScore?.let { it > 1f } == true) {
                         append("Se observan cambios respecto a la imagen anterior. ")
                     }
                     append("Recomendamos evaluación dermatológica en los próximos 1-2 meses.")
@@ -262,8 +252,7 @@ class MelanomaAIDetector(private val context: Context) {
         val criticalFactors = listOf(
             abcdeResult.details.colorDetails.hasBlueWhite,
             abcdeResult.details.colorDetails.hasRedBlueCombination,
-            abcdeResult.diameterScore >= 4f,
-            abcdeResult.evolutionScore?.let { it >= 2f } ?: false,
+            abcdeResult.diameterScore?.let { it >= 4f } ?: false,
             abcdeResult.borderScore >= 6f
         ).count { it }
         return when {

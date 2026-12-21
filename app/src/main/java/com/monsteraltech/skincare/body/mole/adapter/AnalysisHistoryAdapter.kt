@@ -10,7 +10,9 @@ import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
 import com.monsteraltech.skincare.R
 import com.monsteraltech.skincare.body.mole.util.ImageLoadingUtil
+import com.monsteraltech.skincare.body.mole.bindTo
 import com.monsteraltech.skincare.body.mole.model.AnalysisData
+import com.monsteraltech.skincare.body.mole.model.SavedEvolution
 import com.monsteraltech.skincare.body.mole.performance.LazyImageLoader
 import com.monsteraltech.skincare.body.mole.util.RiskLevelTranslator
 import java.text.SimpleDateFormat
@@ -126,7 +128,7 @@ class AnalysisHistoryAdapter(
     private fun displayABCDEScoresDetailed(holder: ViewHolder, analysis: AnalysisData) {
         val scores = analysis.abcdeScores
         if (scores.totalScore > 0f || scores.asymmetryScore > 0f ||
-            scores.borderScore > 0f || scores.colorScore > 0f || scores.diameterScore > 0f) {
+            scores.borderScore > 0f || scores.colorScore > 0f || (scores.diameterScore ?: 0f) > 0f) {
             if (scores.asymmetryScore >= 0f) {
                 holder.asymmetryLayout.visibility = View.VISIBLE
                 holder.asymmetryScore.text = "${String.format("%.1f", scores.asymmetryScore)}/2"
@@ -148,24 +150,16 @@ class AnalysisHistoryAdapter(
             } else {
                 holder.colorLayout.visibility = View.GONE
             }
-            if (scores.diameterScore >= 0f) {
-                holder.diameterLayout.visibility = View.VISIBLE
-                holder.diameterScore.text = "${String.format("%.1f", scores.diameterScore)}/5"
-                holder.diameterProgress.progress = ((scores.diameterScore / 5f) * 100).toInt()
+            val diameterScore = scores.diameterScore
+            holder.diameterLayout.visibility = View.VISIBLE
+            holder.diameterProgress.visibility = if (diameterScore == null) View.INVISIBLE else View.VISIBLE
+            if (diameterScore == null) {
+                holder.diameterScore.setText(R.string.analysis_diameter_not_measured)
             } else {
-                holder.diameterLayout.visibility = View.GONE
+                holder.diameterScore.text = "${String.format("%.1f", diameterScore)}/5"
+                holder.diameterProgress.progress = ((diameterScore / 5f) * 100).toInt()
             }
-            scores.evolutionScore?.let { evolutionScoreValue ->
-                if (evolutionScoreValue > 0f) {
-                    holder.evolutionLayout.visibility = View.VISIBLE
-                    holder.evolutionScore.text = "${String.format("%.1f", evolutionScoreValue)}/3"
-                    holder.evolutionProgress.progress = ((evolutionScoreValue / 3f) * 100).toInt()
-                } else {
-                    holder.evolutionLayout.visibility = View.GONE
-                }
-            } ?: run {
-                holder.evolutionLayout.visibility = View.GONE
-            }
+            SavedEvolution.of(analysis).bindTo(holder.evolutionLayout, holder.evolutionScore, holder.evolutionProgress)
             if (scores.totalScore > 0f) {
                 holder.abcdeTotalScore.text = "Score ABCDE Total: ${String.format("%.1f", scores.totalScore)}"
             } else {
