@@ -1,5 +1,6 @@
 package com.monsteraltech.skincare.account
 import android.os.Bundle
+import androidx.activity.enableEdgeToEdge
 import android.view.View
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
@@ -13,6 +14,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.activity.viewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import com.monsteraltech.skincare.utils.fitContentToSafeDrawing
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -32,7 +34,9 @@ class PasswordChangeActivity : AppCompatActivity() {
     private lateinit var validator: RealTimeValidator
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         setContentView(R.layout.activity_password_change)
+        fitContentToSafeDrawing()
         overridePendingTransition(R.anim.slide_in_right, R.anim.fade_out)
         if (!viewModel.isAuthenticated) {
             Toast.makeText(this, "Error de autenticación", Toast.LENGTH_SHORT).show()

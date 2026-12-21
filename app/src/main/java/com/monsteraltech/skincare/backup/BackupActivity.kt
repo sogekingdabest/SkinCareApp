@@ -3,6 +3,7 @@ package com.monsteraltech.skincare.backup
 import android.net.Uri
 import android.os.Bundle
 import android.view.View
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
@@ -10,6 +11,10 @@ import androidx.lifecycle.lifecycleScope
 import com.monsteraltech.skincare.R
 import com.monsteraltech.skincare.databinding.ActivityBackupBinding
 import com.monsteraltech.skincare.databinding.DialogBackupPasswordBinding
+import com.monsteraltech.skincare.utils.InsetEdges
+import com.monsteraltech.skincare.utils.applySystemBarInsets
+import com.monsteraltech.skincare.utils.extendIntoStatusBar
+import com.monsteraltech.skincare.utils.scrollAboveSystemBars
 import dagger.hilt.android.AndroidEntryPoint
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -75,7 +80,11 @@ class BackupActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityBackupBinding.inflate(layoutInflater)
+        enableEdgeToEdge()
         setContentView(binding.root)
+        binding.root.applySystemBarInsets(padding = InsetEdges.HORIZONTAL)
+        binding.toolbar.extendIntoStatusBar()
+        binding.scrollContent.scrollAboveSystemBars()
         setSupportActionBar(binding.toolbar)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
         binding.toolbar.setNavigationOnClickListener { finish() }

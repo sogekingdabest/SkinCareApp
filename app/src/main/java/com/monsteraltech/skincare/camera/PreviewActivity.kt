@@ -1,11 +1,13 @@
 package com.monsteraltech.skincare.camera
 import android.content.Intent
+import androidx.activity.enableEdgeToEdge
 import android.graphics.Bitmap
 import android.os.Bundle
 import android.util.Log
 import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.lifecycle.lifecycleScope
+import com.monsteraltech.skincare.utils.fitContentToSafeDrawing
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
@@ -32,7 +34,9 @@ class PreviewActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityPreviewBinding.inflate(layoutInflater)
+        enableEdgeToEdge()
         setContentView(binding.root)
+        fitContentToSafeDrawing()
         binding.confirmButton.isEnabled = false
         try {
             args = CaptureArgs.read(intent, savedInstanceState, drafts)

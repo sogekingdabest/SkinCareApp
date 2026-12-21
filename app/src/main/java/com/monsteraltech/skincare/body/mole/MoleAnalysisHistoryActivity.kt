@@ -4,6 +4,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.view.MenuItem
 import android.view.View
+import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
@@ -16,6 +17,10 @@ import com.monsteraltech.skincare.body.mole.model.AnalysisData
 import com.monsteraltech.skincare.body.mole.util.ImageLoadingUtil
 import com.monsteraltech.skincare.body.mole.view.EmptyStateView
 import com.monsteraltech.skincare.databinding.ActivityAnalysisHistoryBinding
+import com.monsteraltech.skincare.utils.InsetEdges
+import com.monsteraltech.skincare.utils.applySystemBarInsets
+import com.monsteraltech.skincare.utils.extendIntoStatusBar
+import com.monsteraltech.skincare.utils.scrollAboveSystemBars
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -31,7 +36,12 @@ class MoleAnalysisHistoryActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityAnalysisHistoryBinding.inflate(layoutInflater)
+        enableEdgeToEdge()
         setContentView(binding.root)
+        binding.root.applySystemBarInsets(padding = InsetEdges.HORIZONTAL)
+        binding.toolbar.extendIntoStatusBar()
+        binding.analysisRecyclerView.scrollAboveSystemBars()
+        binding.loadMoreButton.applySystemBarInsets(margin = InsetEdges(bottom = true))
         setSupportActionBar(binding.toolbar)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
         val moleId = intent.getStringExtra("MOLE_ID").orEmpty()

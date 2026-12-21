@@ -1,4 +1,5 @@
 package com.monsteraltech.skincare.analysis
+import androidx.activity.enableEdgeToEdge
 import com.monsteraltech.skincare.body.domain.BodyRegionId
 import com.monsteraltech.skincare.body.presentation.BodyRegionContract
 import com.monsteraltech.skincare.body.presentation.BodyRegions
@@ -15,6 +16,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
+import com.monsteraltech.skincare.utils.InsetEdges
+import com.monsteraltech.skincare.utils.applySystemBarInsets
+import com.monsteraltech.skincare.utils.extendIntoStatusBar
+import com.monsteraltech.skincare.utils.scrollAboveSystemBars
 import dagger.hilt.android.AndroidEntryPoint
 import com.monsteraltech.skincare.MainActivity
 import com.monsteraltech.skincare.R
@@ -60,7 +65,11 @@ class AnalysisResultActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         savedInstanceStateForForm = savedInstanceState
         binding = ActivityAnalysisResultEnhancedBinding.inflate(layoutInflater)
+        enableEdgeToEdge()
         setContentView(binding.root)
+        binding.root.applySystemBarInsets(padding = InsetEdges.HORIZONTAL)
+        binding.toolbar.extendIntoStatusBar()
+        binding.mainContent.scrollAboveSystemBars()
 
         selectedBodyRegionId = BodyRegionContract.read(intent)
         bodyPartColorCode =

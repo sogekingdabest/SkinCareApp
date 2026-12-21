@@ -5,6 +5,7 @@ import android.os.Bundle
 import android.util.Log
 import android.view.View
 import android.widget.Toast
+import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
@@ -13,7 +14,11 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.monsteraltech.skincare.R
 import com.monsteraltech.skincare.databinding.ActivityNotificationSettingsBinding
+import com.monsteraltech.skincare.utils.InsetEdges
 import com.monsteraltech.skincare.utils.UIUtils
+import com.monsteraltech.skincare.utils.applySystemBarInsets
+import com.monsteraltech.skincare.utils.extendIntoStatusBar
+import com.monsteraltech.skincare.utils.scrollAboveSystemBars
 import kotlinx.coroutines.launch
 import dagger.hilt.android.AndroidEntryPoint
 @AndroidEntryPoint
@@ -32,7 +37,11 @@ class NotificationSettingsActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityNotificationSettingsBinding.inflate(layoutInflater)
+        enableEdgeToEdge()
         setContentView(binding.root)
+        binding.root.applySystemBarInsets(padding = InsetEdges.HORIZONTAL)
+        binding.toolbar.extendIntoStatusBar()
+        binding.scrollContent.scrollAboveSystemBars()
         setupToolbar()
         initializeComponents()
         setupListeners()
@@ -79,7 +88,7 @@ class NotificationSettingsActivity : AppCompatActivity() {
             setDisplayShowHomeEnabled(true)
             title = "Configuración de Notificaciones"
         }
-        binding.toolbar.setNavigationOnClickListener { onBackPressed() }
+        binding.toolbar.setNavigationOnClickListener { onBackPressedDispatcher.onBackPressed() }
     }
     private fun initializeComponents() {
         permissionManager = NotificationPermissionManager(this)

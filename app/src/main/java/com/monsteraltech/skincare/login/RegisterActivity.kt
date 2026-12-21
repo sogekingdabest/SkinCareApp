@@ -1,5 +1,6 @@
 package com.monsteraltech.skincare.login
 import android.app.ActivityOptions
+import androidx.activity.enableEdgeToEdge
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
@@ -13,6 +14,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.google.android.material.textfield.TextInputLayout
+import com.monsteraltech.skincare.utils.fitContentToSafeDrawing
 import dagger.hilt.android.AndroidEntryPoint
 import com.monsteraltech.skincare.MainActivity
 import com.monsteraltech.skincare.R
@@ -36,7 +38,9 @@ class RegisterActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         setContentView(R.layout.activity_register)
+        fitContentToSafeDrawing()
 
         bindViews()
         emailEditText.editText?.setText(intent.getStringExtra("email"))

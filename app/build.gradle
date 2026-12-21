@@ -21,12 +21,12 @@ if (signingEnvironment.values().any { it } && !hasReleaseSigning) {
 
 android {
     namespace = 'com.monsteraltech.skincare'
-    compileSdk = 34
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.monsteraltech.skincare"
         minSdk = 29
-        targetSdk = 34
+        targetSdk = 36
         versionCode = releaseVersionCode
         versionName = releaseVersionName
 
