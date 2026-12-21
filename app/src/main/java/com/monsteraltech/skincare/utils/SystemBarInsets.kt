@@ -102,21 +102,45 @@ fun View.extendIntoStatusBar() {
  * Contenido con scroll que llega al borde inferior de la pantalla: se desplaza por detrás de
  * la barra de navegación y su último elemento termina por encima de ella. Con el teclado
  * visible, el margen inferior encoge la vista para que el campo enfocado no quede tapado.
+ *
+ * [footer] es un pie opcional (p. ej. «Cargar más») anclado al borde inferior, con la lista
+ * restringida a su parte superior. El inset va solo al elemento que toca el borde: el pie lo
+ * lleva como margen mientras se ve y la lista lo suma a su padding cuando el pie está en GONE.
  */
-fun View.scrollAboveSystemBars() {
+fun View.scrollAboveSystemBars(footer: View? = null) {
     (this as? ViewGroup)?.clipToPadding = false
     val initialPaddingBottom = paddingBottom
     val initialMarginBottom = (layoutParams as? ViewGroup.MarginLayoutParams)?.bottomMargin
-    ViewCompat.setOnApplyWindowInsetsListener(this) { view, insets ->
+    footer?.applySystemBarInsets(margin = InsetEdges(bottom = true))
+    var lastInsets: WindowInsetsCompat? = null
+    var reservedForFooter: Boolean? = null
+
+    fun applyInsets(insets: WindowInsetsCompat) {
         val keyboardVisible = insets.isVisible(IME)
-        val navigationBar = insets.getInsets(SYSTEM_BARS).bottom
-        view.updatePadding(bottom = initialPaddingBottom + if (keyboardVisible) 0 else navigationBar)
+        val footerShown = footer != null && footer.visibility != View.GONE
+        val navigationBar = if (keyboardVisible || footerShown) 0 else insets.getInsets(SYSTEM_BARS).bottom
+        reservedForFooter = footerShown
+        updatePadding(bottom = initialPaddingBottom + navigationBar)
         if (initialMarginBottom != null) {
-            view.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+            updateLayoutParams<ViewGroup.MarginLayoutParams> {
                 bottomMargin = initialMarginBottom + if (keyboardVisible) insets.getInsets(IME).bottom else 0
             }
         }
+    }
+
+    ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets ->
+        lastInsets = insets
+        applyInsets(insets)
         insets
+    }
+    if (footer != null) {
+        // El pie aparece y desaparece con los datos, sin pasar por los insets. Al cambiar, la
+        // lista cambia de tamaño: se recalcula fuera del pase de layout.
+        addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            if ((footer.visibility != View.GONE) != reservedForFooter) {
+                post { lastInsets?.let(::applyInsets) }
+            }
+        }
     }
     requestApplyInsetsWhenAttached()
 }
