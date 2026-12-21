@@ -115,6 +115,20 @@ class AnalysisRecordFactoryTest {
         assertNotEquals(first.id, second.id)
         assertEquals(first.moleId, second.moleId)
     }
+    @Test fun `the fullest annotated record passes the save validation`() {
+        val model = com.monsteraltech.skincare.analysis.model.ModelIdentity(
+            "test-model", "version-2", "a".repeat(64), "rgb-v2", "known")
+        val context = com.monsteraltech.skincare.analysis.model.LesionMetadata(45,
+            com.monsteraltech.skincare.analysis.model.AnalysisSex.FEMALE,
+            com.monsteraltech.skincare.analysis.model.AnatomicalSite.PALMS_SOLES)
+        val record = records.create(AnalysisOutcome.Complete(combinedResult().copy(modelIdentity = model)), "m-1",
+            annotations.copy(bodyPartColorCode = "#123456",
+                bodyRegionId = com.monsteraltech.skincare.body.domain.BodyRegionId.TORSO,
+                userInput = UserAbcdeInput(1f, 2f, 3f, 4f, 1f), recordedContext = context))
+        val validation = com.monsteraltech.skincare.body.mole.validation.AnalysisDataValidator.validateAnalysisData(record)
+        assertTrue(validation.getErrorMessage(), validation.isValid)
+    }
+
     @Test fun `stored anatomical identity survives label and palette changes`() {
         val record = records.create(AnalysisOutcome.Complete(combinedResult()), "m-1",
             annotations.copy(bodyPart = "Localized label", bodyPartColorCode = "#123456",
