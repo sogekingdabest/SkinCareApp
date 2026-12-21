@@ -40,8 +40,9 @@ class MoleAnalysisHistoryActivity : AppCompatActivity() {
         setContentView(binding.root)
         binding.root.applySystemBarInsets(padding = InsetEdges.HORIZONTAL)
         binding.toolbar.extendIntoStatusBar()
-        binding.analysisRecyclerView.scrollAboveSystemBars()
-        binding.loadMoreButton.applySystemBarInsets(margin = InsetEdges(bottom = true))
+        // La lista termina en «Cargar más»: el inset de la barra de navegación va al botón cuando
+        // se ve y a la lista cuando está oculto, nunca a los dos.
+        binding.analysisRecyclerView.scrollAboveSystemBars(footer = binding.loadMoreButton)
         setSupportActionBar(binding.toolbar)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
         val moleId = intent.getStringExtra("MOLE_ID").orEmpty()

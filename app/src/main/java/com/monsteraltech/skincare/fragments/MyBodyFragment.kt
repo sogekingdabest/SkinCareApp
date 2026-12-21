@@ -18,6 +18,7 @@ import com.monsteraltech.skincare.body.presentation.BodyRegions
 import com.monsteraltech.skincare.body.presentation.BodyRegionContract
 import com.monsteraltech.skincare.utils.MedicalDisclaimerHelper
 import com.monsteraltech.skincare.utils.extendIntoStatusBar
+import com.monsteraltech.skincare.utils.scrollAboveSystemBars
 class MyBodyFragment : Fragment() {
     @SuppressLint("ClickableViewAccessibility")
     override fun onCreateView(
@@ -26,6 +27,8 @@ class MyBodyFragment : Fragment() {
     ): View? {
         val view = inflater.inflate(R.layout.fragment_body, container, false)
         view.findViewById<View>(R.id.toolbar).extendIntoStatusBar()
+        // Termina por encima de la barra de navegación flotante de MainActivity.
+        view.findViewById<View>(R.id.bodyScrollView).scrollAboveSystemBars()
 
         val disclaimerHelper = MedicalDisclaimerHelper(requireContext())
 

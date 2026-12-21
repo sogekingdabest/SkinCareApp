@@ -17,6 +17,7 @@ class ZoomControlsView @JvmOverloads constructor(
     companion object {
         private const val TAG = "ZoomControlsView"
         private const val SEEKBAR_MAX = 100
+        private const val DISABLED_ALPHA = 0.38f
     }
     private lateinit var zoomInButton: ImageButton
     private lateinit var zoomOutButton: ImageButton
@@ -79,11 +80,19 @@ class ZoomControlsView @JvmOverloads constructor(
     fun updateZoomInfo(zoomInfo: DigitalZoomController.ZoomInfo) {
         currentZoomInfo = zoomInfo
         zoomLevelText.text = String.format("%.1fx", zoomInfo.currentLevel)
-        val zoomRange = zoomInfo.maxLevel - zoomInfo.minLevel
-        val normalizedProgress = (zoomInfo.currentLevel - zoomInfo.minLevel) / zoomRange * SEEKBAR_MAX
-        zoomSeekBar.value = normalizedProgress
-        zoomOutButton.isEnabled = zoomInfo.currentLevel > zoomInfo.minLevel
-        zoomInButton.isEnabled = zoomInfo.currentLevel < zoomInfo.maxLevel
+        val state = ZoomControlsState.from(zoomInfo, zoomSeekBar.valueFrom, zoomSeekBar.valueTo)
+        zoomSeekBar.value = state.sliderValue
+        // Sin rango (cámara sin zoom) no hay nada que ajustar: se desactivan todos los controles.
+        zoomSeekBar.isEnabled = state.zoomAvailable
+        zoomResetButton.isEnabled = state.zoomAvailable
+        zoomOptimalButton.isEnabled = state.zoomAvailable
+        zoomOutButton.isEnabled = state.canZoomOut
+        zoomInButton.isEnabled = state.canZoomIn
+        zoomSeekBar.contentDescription = if (state.zoomAvailable) {
+            "Control deslizante de zoom"
+        } else {
+            "Zoom no disponible en esta cámara"
+        }
         stabilizationIndicator.visibility = if (zoomInfo.isStabilizationActive) View.VISIBLE else View.GONE
         val isOptimal = zoomInfo.isOptimalForSmallMoles
         val optimalColor = if (isOptimal) {
@@ -92,6 +101,8 @@ class ZoomControlsView @JvmOverloads constructor(
             ContextCompat.getColor(context, R.color.md_theme_surfaceVariant)
         }
         zoomOptimalButton.backgroundTintList = android.content.res.ColorStateList.valueOf(optimalColor)
+        // El tinte sólido tapa el estado desactivado del fondo; se atenúa el botón entero.
+        zoomOptimalButton.alpha = if (state.zoomAvailable) 1f else DISABLED_ALPHA
         updateAccessibilityInfo(zoomInfo)
     }
     private fun updateAccessibilityInfo(zoomInfo: DigitalZoomController.ZoomInfo) {

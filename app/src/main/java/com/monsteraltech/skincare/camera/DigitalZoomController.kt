@@ -5,9 +5,11 @@ import androidx.camera.core.CameraControl
 import androidx.camera.core.ZoomState
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.Observer
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 class DigitalZoomController(private val lifecycleOwner: LifecycleOwner) {
     companion object {
         private const val TAG = "DigitalZoomController"
@@ -15,6 +17,7 @@ class DigitalZoomController(private val lifecycleOwner: LifecycleOwner) {
         private const val MAX_ZOOM_RATIO = 5.0f
         private const val ZOOM_STEP = 0.1f
         private const val STABILIZATION_THRESHOLD = 2.0f
+        private const val OPTIMAL_ZOOM_THRESHOLD = 2.5f
     }
     private val _currentZoomLevel = MutableStateFlow(MIN_ZOOM_RATIO)
     val currentZoomLevel: StateFlow<Float> = _currentZoomLevel.asStateFlow()
@@ -22,6 +25,20 @@ class DigitalZoomController(private val lifecycleOwner: LifecycleOwner) {
     val isStabilizationEnabled: StateFlow<Boolean> = _isStabilizationEnabled.asStateFlow()
     private val _maxZoomRatio = MutableStateFlow(MAX_ZOOM_RATIO)
     val maxZoomRatio: StateFlow<Float> = _maxZoomRatio.asStateFlow()
+    /**
+     * Estado para los controles de zoom. Emite también cuando solo cambia el máximo: al enlazar
+     * una cámara, el nivel suele seguir en 1x y lo único nuevo es su rango.
+     */
+    val zoomInfo: Flow<ZoomInfo> =
+        combine(currentZoomLevel, maxZoomRatio, isStabilizationEnabled) { level, max, stabilized ->
+            ZoomInfo(
+                currentLevel = level,
+                minLevel = MIN_ZOOM_RATIO,
+                maxLevel = max,
+                isStabilizationActive = stabilized,
+                isOptimalForSmallMoles = level >= OPTIMAL_ZOOM_THRESHOLD
+            )
+        }
     private var camera: Camera? = null
     private var cameraControl: CameraControl? = null
     private var zoomStateObserver: Observer<ZoomState>? = null
@@ -35,8 +52,10 @@ class DigitalZoomController(private val lifecycleOwner: LifecycleOwner) {
         this.cameraControl = camera.cameraControl
         zoomStateObserver = Observer { zoomState ->
             val currentRatio = zoomState.zoomRatio
-            _currentZoomLevel.value = currentRatio
+            // El máximo va antes: un colector en Main.immediate se ejecuta dentro de la
+            // asignación del nivel y leería el máximo de la cámara anterior.
             _maxZoomRatio.value = minOf(zoomState.maxZoomRatio, MAX_ZOOM_RATIO)
+            _currentZoomLevel.value = currentRatio
             val shouldStabilize = currentRatio >= STABILIZATION_THRESHOLD
             if (_isStabilizationEnabled.value != shouldStabilize) {
                 _isStabilizationEnabled.value = shouldStabilize
@@ -79,18 +98,6 @@ class DigitalZoomController(private val lifecycleOwner: LifecycleOwner) {
     }
     fun getCurrentZoomLevel(): Float {
         return _currentZoomLevel.value
-    }
-    fun isOptimalForSmallMoles(): Boolean {
-        return _currentZoomLevel.value >= 2.5f
-    }
-    fun getZoomInfo(): ZoomInfo {
-        return ZoomInfo(
-            currentLevel = _currentZoomLevel.value,
-            minLevel = MIN_ZOOM_RATIO,
-            maxLevel = _maxZoomRatio.value,
-            isStabilizationActive = _isStabilizationEnabled.value,
-            isOptimalForSmallMoles = isOptimalForSmallMoles()
-        )
     }
     fun cleanup() {
         zoomStateObserver?.let { observer ->

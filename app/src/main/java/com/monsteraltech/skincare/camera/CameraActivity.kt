@@ -211,18 +211,21 @@ class CameraActivity : AppCompatActivity() {
     }
 
     /**
-     * Único colector de zoom para toda la vida de la Activity: actualiza los
-     * controles y aplica compensación de exposición con zoom alto. Se reinicia
-     * automáticamente con el ciclo de vida (sin acumular colectores por rebind).
+     * Observa el zoom durante toda la vida de la Activity: los controles siguen el
+     * estado completo (nivel y rango de la cámara) y la compensación de exposición,
+     * solo el nivel. Se reinicia automáticamente con el ciclo de vida (sin acumular
+     * colectores por rebind).
      */
     private fun observeZoomState() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                digitalZoomController.currentZoomLevel.collect { zoomLevel ->
-                    zoomControlsView.updateZoomInfo(digitalZoomController.getZoomInfo())
-                    boundCamera?.cameraControl?.setExposureCompensationIndex(
-                        if (zoomLevel >= HIGH_ZOOM_EXPOSURE_THRESHOLD) -1 else 0
-                    )
+                launch { digitalZoomController.zoomInfo.collect(zoomControlsView::updateZoomInfo) }
+                launch {
+                    digitalZoomController.currentZoomLevel.collect { zoomLevel ->
+                        boundCamera?.cameraControl?.setExposureCompensationIndex(
+                            if (zoomLevel >= HIGH_ZOOM_EXPOSURE_THRESHOLD) -1 else 0
+                        )
+                    }
                 }
             }
         }

@@ -15,6 +15,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.lifecycle.lifecycleScope
 import com.monsteraltech.skincare.utils.InsetEdges
 import com.monsteraltech.skincare.utils.applySystemBarInsets
+import com.monsteraltech.skincare.utils.reserveFloatingBottomBar
 import dagger.hilt.android.AndroidEntryPoint
 import com.monsteraltech.skincare.account.AccountProfileRepository
 import com.monsteraltech.skincare.camera.CameraActivity
@@ -58,10 +59,9 @@ class MainActivity : AppCompatActivity() {
         enableEdgeToEdge()
         setContentView(binding.root)
         // La barra de estado la reserva cada fragment, para que su barra superior se dibuje detrás.
-        binding.fragmentContainer.applySystemBarInsets(
-            padding = InsetEdges.HORIZONTAL,
-            margin = InsetEdges(bottom = true)
-        )
+        // El contenedor ocupa la pantalla entera y pasa a cada pestaña, como inset inferior, lo
+        // que tapa la barra flotante; su contenido con scroll termina por encima de ella.
+        binding.fragmentContainer.reserveFloatingBottomBar(binding.navigation)
         // Sustituye el padding automático de BottomNavigationView: la barra flotante se
         // separa de la de navegación con margen y conserva su altura.
         binding.navigation.applySystemBarInsets(margin = InsetEdges(left = true, right = true, bottom = true))

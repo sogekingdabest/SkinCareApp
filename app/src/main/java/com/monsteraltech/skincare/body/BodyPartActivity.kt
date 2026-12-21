@@ -102,9 +102,10 @@ class BodyPartActivity : AppCompatActivity() {
     private fun applyWindowInsets() {
         findViewById<View>(R.id.bodyPartRoot).applySystemBarInsets(padding = InsetEdges.HORIZONTAL)
         toolbar.extendIntoStatusBar()
-        lunarRecyclerView.scrollAboveSystemBars()
+        // La lista termina en «Cargar más»: el inset de la barra de navegación va al botón cuando
+        // se ve y a la lista cuando está oculto, nunca a los dos.
+        lunarRecyclerView.scrollAboveSystemBars(footer = loadMoreButton)
         addButton.applySystemBarInsets(margin = InsetEdges(bottom = true))
-        loadMoreButton.applySystemBarInsets(margin = InsetEdges(bottom = true))
     }
     private fun setupToolbar() {
         setSupportActionBar(toolbar)
