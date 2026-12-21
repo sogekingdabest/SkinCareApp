@@ -11,7 +11,7 @@ class NativeAnalysisEngines @Inject constructor(
     @ApplicationContext context: Context
 ) : AnalysisEngines {
     private val detector = lazy { MelanomaAIDetector(context) }
-    private val analyzer = lazy { ABCDEAnalyzerOpenCV(context) }
+    private val analyzer = lazy { ABCDEAnalyzerOpenCV() }
 
     override fun prepare(bitmap: Bitmap, config: AnalysisConfiguration): Bitmap {
         if (bitmap.isRecycled || bitmap.width <= 0 || bitmap.height <= 0 ||
@@ -31,8 +31,8 @@ class NativeAnalysisEngines @Inject constructor(
 
     override suspend fun infer(bitmap: Bitmap) = detector.value.runInference(bitmap)
 
-    override suspend fun analyzeABCDE(bitmap: Bitmap, previousBitmap: Bitmap?, pixelDensity: Float) =
-        analyzer.value.analyzeMole(bitmap, previousBitmap, pixelDensity)
+    override suspend fun analyzeABCDE(bitmap: Bitmap, previousBitmap: Bitmap?) =
+        analyzer.value.analyzeMole(bitmap, previousBitmap)
 
     override fun combine(ai: MelanomaAIDetector.AIInferenceResult, abcde: ABCDEAnalyzerOpenCV.ABCDEResult) =
         detector.value.combineResults(ai.probability, ai.riskLevel, ai.confidence, abcde, ai.modelIdentity)

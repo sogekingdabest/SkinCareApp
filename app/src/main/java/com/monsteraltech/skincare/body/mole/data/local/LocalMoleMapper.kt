@@ -86,7 +86,8 @@ internal class LocalMoleMapper(
         asymmetryScore = analysis.abcdeScores.asymmetryScore,
         borderScore = analysis.abcdeScores.borderScore,
         colorScore = analysis.abcdeScores.colorScore,
-        diameterScore = analysis.abcdeScores.diameterScore,
+        // Columna NOT NULL: un diámetro no medido se guarda como 0 marcado en los metadatos.
+        diameterScore = analysis.abcdeScores.diameterScore ?: 0f,
         evolutionScore = analysis.abcdeScores.evolutionScore,
         totalScore = analysis.abcdeScores.totalScore,
         combinedScore = analysis.combinedScore,
@@ -94,10 +95,19 @@ internal class LocalMoleMapper(
         recommendation = analysis.recommendation,
         imagePath = analysis.imageUrl,
         createdAtEpochMillis = analysis.createdAt.toEpochMilli(),
-        analysisMetadataJson = gson.toJson(analysis.analysisMetadata)
+        analysisMetadataJson = gson.toJson(
+            if (analysis.abcdeScores.diameterScore == null) {
+                analysis.analysisMetadata +
+                    (ABCDEScores.DIAMETER_MEASUREMENT_KEY to ABCDEScores.DIAMETER_UNCALIBRATED)
+            } else {
+                analysis.analysisMetadata
+            }
+        )
     )
 
-    fun toModel(entity: AnalysisEntity): AnalysisData = AnalysisData(
+    fun toModel(entity: AnalysisEntity): AnalysisData = toModel(entity, metadataFromJson(entity.analysisMetadataJson))
+
+    private fun toModel(entity: AnalysisEntity, metadata: Map<String, Any>): AnalysisData = AnalysisData(
         id = entity.id,
         moleId = entity.moleId,
         description = entity.description,
@@ -108,7 +118,9 @@ internal class LocalMoleMapper(
             asymmetryScore = entity.asymmetryScore,
             borderScore = entity.borderScore,
             colorScore = entity.colorScore,
-            diameterScore = entity.diameterScore,
+            diameterScore = entity.diameterScore.takeUnless {
+                metadata[ABCDEScores.DIAMETER_MEASUREMENT_KEY] == ABCDEScores.DIAMETER_UNCALIBRATED
+            },
             evolutionScore = entity.evolutionScore,
             totalScore = entity.totalScore
         ),
@@ -117,7 +129,7 @@ internal class LocalMoleMapper(
         recommendation = entity.recommendation,
         imageUrl = entity.imagePath,
         createdAt = timestamp(entity.createdAtEpochMillis),
-        analysisMetadata = metadataFromJson(entity.analysisMetadataJson)
+        analysisMetadata = metadata
     )
 
     private fun timestamp(epochMillis: Long): Instant = Instant.ofEpochMilli(epochMillis)

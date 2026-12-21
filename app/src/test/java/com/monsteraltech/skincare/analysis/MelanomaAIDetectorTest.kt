@@ -32,7 +32,6 @@ class MelanomaAIDetectorTest {
         asymmetry: Float = 0f,
         border: Float = 0f,
         color: Float = 1f,
-        diameter: Float = 0f,
         evolution: Float? = null,
         hasBlueWhite: Boolean = false,
         hasRedBlue: Boolean = false,
@@ -41,7 +40,6 @@ class MelanomaAIDetectorTest {
         asymmetryScore = asymmetry,
         borderScore = border,
         colorScore = color,
-        diameterScore = diameter,
         evolutionScore = evolution,
         totalScore = totalScore,
         riskLevel = ABCDEAnalyzerOpenCV.RiskLevel.LOW,
@@ -51,7 +49,7 @@ class MelanomaAIDetectorTest {
             colorDetails = ABCDEAnalyzerOpenCV.ColorDetails(
                 emptyList(), 1, hasBlueWhite, hasRedBlue, "test"
             ),
-            diameterDetails = ABCDEAnalyzerOpenCV.DiameterDetails(0f, 0, "test"),
+            diameterDetails = ABCDEAnalyzerOpenCV.DiameterDetails.Uncalibrated(180f, 25_000),
             evolutionDetails = null
         )
     )
@@ -83,7 +81,7 @@ class MelanomaAIDetectorTest {
             probability = 0.9f,
             riskLevel = MelanomaAIDetector.RiskLevel.VERY_HIGH,
             confidence = 0.95f,
-            abcdeResult = abcdeResult(totalScore = 10f, border = 6f, diameter = 4f)
+            abcdeResult = abcdeResult(totalScore = 10f, border = 6f)
         )
         assertTrue(
             "Esperaba HIGH o VERY_HIGH, fue ${result.combinedRiskLevel}",
@@ -119,7 +117,7 @@ class MelanomaAIDetectorTest {
                 totalScore = 6f,
                 hasBlueWhite = true,
                 hasRedBlue = true,
-                diameter = 4f
+                evolution = 2f
             )
         )
         assertEquals(MelanomaAIDetector.UrgencyLevel.URGENT, result.urgencyLevel)
@@ -134,7 +132,6 @@ class MelanomaAIDetectorTest {
             abcdeResult = abcdeResult(
                 totalScore = 12f,
                 hasBlueWhite = true,
-                diameter = 5f,
                 evolution = 3f,
                 borderIrregularity = 0.5f
             )
@@ -153,5 +150,23 @@ class MelanomaAIDetectorTest {
             abcdeResult = abcdeResult(totalScore = 1f, evolution = 0.5f)
         )
         assertTrue(result.shouldMonitor)
+    }
+
+    @Test
+    fun `un diametro sin calibrar no muestra milimetros ni activa ajustes por tamano`() {
+        val result = detector.combineResults(
+            probability = 0.4f,
+            riskLevel = MelanomaAIDetector.RiskLevel.MEDIUM,
+            confidence = 0.7f,
+            abcdeResult = abcdeResult(totalScore = 4f)
+        )
+        assertEquals(null, result.abcdeResult.diameterScore)
+        val diameterLine = result.explanations.single { it.contains("Diámetro") }
+        assertTrue(diameterLine, diameterLine.contains("No medido"))
+        assertTrue(result.explanations.none { it.contains("mm") })
+        // Sin multiplicadores (blanco-azulado, D, E, borde): solo pesos 0,6/0,4 y el divisor común.
+        val expected = 0.4f * 0.6f + 4f / AbcdeScoring.COMBINED_NORMALIZATION * 0.4f
+        assertEquals(expected, result.combinedScore, 1e-6f)
+        assertEquals(MelanomaAIDetector.UrgencyLevel.ROUTINE, result.urgencyLevel)
     }
 }

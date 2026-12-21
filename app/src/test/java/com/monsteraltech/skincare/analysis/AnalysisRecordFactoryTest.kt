@@ -1,5 +1,6 @@
 package com.monsteraltech.skincare.analysis
 
+import com.monsteraltech.skincare.body.mole.model.ABCDEScores
 import com.monsteraltech.skincare.body.mole.model.UserAbcdeInput
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -12,7 +13,6 @@ class AnalysisRecordFactoryTest {
         asymmetryScore = 1f,
         borderScore = 2f,
         colorScore = 1f,
-        diameterScore = 1f,
         evolutionScore = null,
         totalScore = totalScore,
         riskLevel = ABCDEAnalyzerOpenCV.RiskLevel.LOW,
@@ -20,7 +20,7 @@ class AnalysisRecordFactoryTest {
             asymmetryDetails = ABCDEAnalyzerOpenCV.AsymmetryDetails(0f, 0f, "test"),
             borderDetails = ABCDEAnalyzerOpenCV.BorderDetails(0f, 0, "test"),
             colorDetails = ABCDEAnalyzerOpenCV.ColorDetails(emptyList(), 1, false, false, "test"),
-            diameterDetails = ABCDEAnalyzerOpenCV.DiameterDetails(0f, 0, "test"),
+            diameterDetails = ABCDEAnalyzerOpenCV.DiameterDetails.Uncalibrated(0f, 0),
             evolutionDetails = null
         )
     )
@@ -82,6 +82,14 @@ class AnalysisRecordFactoryTest {
         assertTrue(record.analysisResult.contains(SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault()).format(date)))
     }
 
+    @Test fun `an uncalibrated diameter is saved without a score and without millimetres`() {
+        val record = records.create(AnalysisOutcome.Complete(combinedResult()), "mole-1", annotations)
+        assertNull(record.abcdeScores.diameterScore)
+        assertEquals(ABCDEScores.DIAMETER_UNCALIBRATED, record.analysisMetadata[ABCDEScores.DIAMETER_MEASUREMENT_KEY])
+        assertTrue(record.analysisResult.contains("- Diámetro: no medido (sin referencia física de escala)"))
+        assertFalse(Regex("\\d\\s*mm").containsMatchIn(record.analysisResult))
+    }
+
     @Test fun `user annotations survive in metadata and report without overwriting AI scores`() {
         val input = UserAbcdeInput(asymmetry = 1.5f, border = 3f)
         val record = records.create(AnalysisOutcome.Complete(combinedResult()), "m-1",
@@ -125,6 +133,7 @@ class AnalysisRecordFactoryTest {
             annotations.copy(bodyPartColorCode = "#123456",
                 bodyRegionId = com.monsteraltech.skincare.body.domain.BodyRegionId.TORSO,
                 userInput = UserAbcdeInput(1f, 2f, 3f, 4f, 1f), recordedContext = context))
+        assertTrue(record.analysisMetadata.containsKey(ABCDEScores.DIAMETER_MEASUREMENT_KEY))
         val validation = com.monsteraltech.skincare.body.mole.validation.AnalysisDataValidator.validateAnalysisData(record)
         assertTrue(validation.getErrorMessage(), validation.isValid)
     }

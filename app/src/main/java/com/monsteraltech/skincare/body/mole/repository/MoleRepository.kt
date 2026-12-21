@@ -94,7 +94,7 @@ class MoleRepository @Inject constructor(
                             abcdeAsymmetry = analysisData.abcdeScores.asymmetryScore.toDouble(),
                             abcdeBorder = analysisData.abcdeScores.borderScore.toDouble(),
                             abcdeColor = analysisData.abcdeScores.colorScore.toDouble(),
-                            abcdeDiameter = analysisData.abcdeScores.diameterScore.toDouble(),
+                            abcdeDiameter = analysisData.abcdeScores.diameterScore?.toDouble(),
                             abcdeTotalScore = analysisData.abcdeScores.totalScore.toDouble(),
                             recommendation = analysisData.recommendation,
                             analysisMetadata = analysisData.analysisMetadata

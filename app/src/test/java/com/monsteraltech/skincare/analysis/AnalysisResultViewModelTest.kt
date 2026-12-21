@@ -90,7 +90,6 @@ class AnalysisResultViewModelTest {
         asymmetryScore = 1f,
         borderScore = 2f,
         colorScore = 1f,
-        diameterScore = 1f,
         evolutionScore = null,
         totalScore = totalScore,
         riskLevel = ABCDEAnalyzerOpenCV.RiskLevel.LOW,
@@ -98,7 +97,7 @@ class AnalysisResultViewModelTest {
             asymmetryDetails = ABCDEAnalyzerOpenCV.AsymmetryDetails(0f, 0f, "test"),
             borderDetails = ABCDEAnalyzerOpenCV.BorderDetails(0f, 0, "test"),
             colorDetails = ABCDEAnalyzerOpenCV.ColorDetails(emptyList(), 1, false, false, "test"),
-            diameterDetails = ABCDEAnalyzerOpenCV.DiameterDetails(0f, 0, "test"),
+            diameterDetails = ABCDEAnalyzerOpenCV.DiameterDetails.Uncalibrated(0f, 0),
             evolutionDetails = null
         )
     )
@@ -118,7 +117,7 @@ class AnalysisResultViewModelTest {
 
     /** Fija photoFile con una decodificación ausente y siembra un resultado completo. */
     private fun seedReadyState() {
-        viewModel.startAnalysis("foto-inexistente.jpg", isFrontCamera = false, pixelDensity = 1f)
+        viewModel.startAnalysis("foto-inexistente.jpg", isFrontCamera = false)
         viewModel.handleAnalysisCompleted(AnalysisOutcome.Complete(combinedResult()))
     }
 
@@ -201,11 +200,11 @@ class AnalysisResultViewModelTest {
         val bitmap = mockk<Bitmap>(relaxed = true)
         coEvery { decoder.decode("foto.jpg", false) } returns bitmap
         val outcome = AnalysisOutcome.Complete(combinedResult())
-        coEvery { runner.processImage(any(), any(), any(), any(), any()) } returns outcome
-        viewModel.startAnalysis("foto.jpg", false, 1f)
-        viewModel.startAnalysis("foto.jpg", false, 1f)
+        coEvery { runner.processImage(any(), any(), any(), any()) } returns outcome
+        viewModel.startAnalysis("foto.jpg", false)
+        viewModel.startAnalysis("foto.jpg", false)
         assertEquals(AnalysisResultViewModel.AnalysisState.Ready(outcome.result), viewModel.analysisState.value)
-        coVerify(exactly = 1) { runner.processImage(bitmap, null, 1f, any(), any()) }
+        coVerify(exactly = 1) { runner.processImage(bitmap, null, any(), any()) }
         coVerify(exactly = 1) { decoder.decode("foto.jpg", false) }
     }
 
@@ -216,19 +215,19 @@ class AnalysisResultViewModelTest {
             viewModel.cancelAnalysis()
             bitmap
         }
-        viewModel.startAnalysis("foto.jpg", true, 1f)
+        viewModel.startAnalysis("foto.jpg", true)
         assertEquals(AnalysisResultViewModel.AnalysisState.Cancelled, viewModel.analysisState.value)
         assertEquals(null, viewModel.capturedBitmap.value)
         verify(exactly = 1) { bitmap.recycle() }
-        coVerify(exactly = 0) { runner.processImage(any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { runner.processImage(any(), any(), any(), any()) }
     }
 
     @Test
     fun `la foto se conserva para la UI y se libera al destruir el ViewModel`() = runTest {
         val bitmap = mockk<Bitmap>(relaxed = true)
         coEvery { decoder.decode("foto.jpg", false) } returns bitmap
-        coEvery { runner.processImage(any(), any(), any(), any(), any()) } returns AnalysisOutcome.Complete(combinedResult())
-        viewModel.startAnalysis("foto.jpg", false, 1f)
+        coEvery { runner.processImage(any(), any(), any(), any()) } returns AnalysisOutcome.Complete(combinedResult())
+        viewModel.startAnalysis("foto.jpg", false)
         assertEquals(bitmap, viewModel.capturedBitmap.value)
         verify(exactly = 0) { bitmap.recycle() }
         ViewModelStore().apply { put("analysis", viewModel); clear() }
@@ -243,11 +242,11 @@ class AnalysisResultViewModelTest {
         coEvery { decoder.decode("foto.jpg", false) } returns bitmap
         var stopped = false
         lateinit var progress: (AnalysisProgress) -> Unit
-        coEvery { runner.processImage(any(), any(), any(), any(), any()) } coAnswers {
-            progress = arg(4)
+        coEvery { runner.processImage(any(), any(), any(), any()) } coAnswers {
+            progress = arg(3)
             try { awaitCancellation() } finally { stopped = true }
         }
-        viewModel.startAnalysis("foto.jpg", false, 1f)
+        viewModel.startAnalysis("foto.jpg", false)
         assertTrue(viewModel.isProcessing)
         viewModel.cancelAnalysis()
         assertTrue(stopped)
@@ -265,21 +264,21 @@ class AnalysisResultViewModelTest {
         coEvery { getBaselineObservation("m-1") } coAnswers {
             try { awaitCancellation() } finally { stopped = true }
         }
-        viewModel.startAnalysis("foto.jpg", false, 1f, "m-1")
+        viewModel.startAnalysis("foto.jpg", false, "m-1")
         viewModel.cancelAnalysis()
         assertTrue(stopped)
         assertEquals(AnalysisResultViewModel.AnalysisState.Cancelled, viewModel.analysisState.value)
-        coVerify(exactly = 0) { runner.processImage(any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { runner.processImage(any(), any(), any(), any()) }
     }
 
     @Test
     fun `un motor que transforma cancelacion en error no cambia el estado cancelado`() = runTest {
         val bitmap = mockk<Bitmap>(relaxed = true)
         coEvery { decoder.decode("foto.jpg", false) } returns bitmap
-        coEvery { runner.processImage(any(), any(), any(), any(), any()) } coAnswers {
+        coEvery { runner.processImage(any(), any(), any(), any()) } coAnswers {
             try { awaitCancellation() } catch (_: CancellationException) { throw IllegalStateException("late failure") }
         }
-        viewModel.startAnalysis("foto.jpg", false, 1f)
+        viewModel.startAnalysis("foto.jpg", false)
         viewModel.cancelAnalysis()
         assertEquals(AnalysisResultViewModel.AnalysisState.Cancelled, viewModel.analysisState.value)
     }
@@ -289,13 +288,13 @@ class AnalysisResultViewModelTest {
         val bitmap = mockk<Bitmap>(relaxed = true)
         coEvery { decoder.decode("foto.jpg", false) } returns bitmap
         var stopped = false
-        coEvery { runner.processImage(any(), any(), any(), any(), any()) } coAnswers {
+        coEvery { runner.processImage(any(), any(), any(), any()) } coAnswers {
             try { awaitCancellation() } finally { stopped = true }
         }
         every { runner.close() } answers { assertTrue(stopped) }
         val store = ViewModelStore()
         store.put("analysis", viewModel)
-        viewModel.startAnalysis("foto.jpg", false, 1f)
+        viewModel.startAnalysis("foto.jpg", false)
         store.clear()
         verify(exactly = 1) { runner.close() }
     }
@@ -388,9 +387,9 @@ class AnalysisResultViewModelTest {
 
     @Test
     fun `startAnalysis es idempotente frente a recreaciones`() = runTest {
-        viewModel.startAnalysis("foto.jpg", false, 1f)
+        viewModel.startAnalysis("foto.jpg", false)
         val firstState = viewModel.analysisState.value
-        viewModel.startAnalysis("foto.jpg", false, 1f)
+        viewModel.startAnalysis("foto.jpg", false)
 
         // El segundo intento no relanza nada: el estado no cambia.
         assertEquals(firstState, viewModel.analysisState.value)
@@ -398,7 +397,7 @@ class AnalysisResultViewModelTest {
 
     @Test
     fun `si la imagen no se puede decodificar el estado es Failed`() = runTest {
-        viewModel.startAnalysis("no-existe.jpg", false, 1f)
+        viewModel.startAnalysis("no-existe.jpg", false)
 
         assertTrue(viewModel.analysisState.value is AnalysisResultViewModel.AnalysisState.Failed)
     }
@@ -409,7 +408,6 @@ class AnalysisResultViewModelTest {
             viewModel.startAnalysis(
                 "no-existe.jpg",
                 false,
-                1f,
                 targetMoleId = null
             )
 
@@ -439,7 +437,6 @@ class AnalysisResultViewModelTest {
             viewModel.startAnalysis(
                 "no-existe.jpg",
                 false,
-                1f,
                 targetMoleId = "m-1"
             )
 
@@ -520,7 +517,6 @@ class AnalysisResultViewModelTest {
             viewModel.startAnalysis(
                 "no-existe.jpg",
                 false,
-                1f,
                 targetMoleId = "m-1"
             )
             viewModel.prepareComparison(currentBitmap, "m-1")
@@ -549,7 +545,6 @@ class AnalysisResultViewModelTest {
             viewModel.startAnalysis(
                 "no-existe.jpg",
                 false,
-                1f,
                 targetMoleId = "m-1"
             )
             viewModel.prepareComparison(currentBitmap, "m-1")
@@ -585,7 +580,6 @@ class AnalysisResultViewModelTest {
             viewModel.startAnalysis(
                 "no-existe.jpg",
                 false,
-                1f,
                 targetMoleId = "m-1"
             )
             viewModel.prepareComparison(currentBitmap, "m-1")
@@ -612,7 +606,6 @@ class AnalysisResultViewModelTest {
             viewModel.startAnalysis(
                 "no-existe.jpg",
                 false,
-                1f,
                 targetMoleId = "m-1"
             )
             viewModel.prepareComparison(currentBitmap, "m-1")
@@ -629,10 +622,10 @@ class AnalysisResultViewModelTest {
         val id = "6e465812-dd0a-47da-b4cb-bb945cc40119"
         savedReceipt = MoleRepository.CurrentAnalysis(MoleData(id = "already-saved"),
             com.monsteraltech.skincare.body.mole.model.AnalysisData(id = id, moleId = "already-saved"))
-        viewModel.startAnalysis("missing.jpg", false, 1f, captureId = id)
+        viewModel.startAnalysis("missing.jpg", false, captureId = id)
         assertEquals("already-saved", viewModel.savedCapture.value!!.moleId)
         coVerify(exactly = 0) { decoder.decode(any(), any()) }
-        coVerify(exactly = 0) { runner.processImage(any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { runner.processImage(any(), any(), any(), any()) }
         coVerify(exactly = 0) { moleRepository.saveMoleWithAnalysis(any(), any(), any(), any(), any(), any(), any()) }
     }
 
@@ -669,7 +662,7 @@ class AnalysisResultViewModelTest {
             SaveAnalyzedCapture(context, moleRepository, AnalysisRecordFactory(AnalysisReportFormatter())),
             activeProfile, getBaselineObservation, comparisonPreparer, UnconfinedTestDispatcher(), runner, decoder,
             androidx.lifecycle.SavedStateHandle(mapOf("analysisCancelled" to true)))
-        restored.startAnalysis("missing.jpg", false, 1f, captureId = id)
+        restored.startAnalysis("missing.jpg", false, captureId = id)
         assertEquals("committed", restored.savedCapture.value!!.moleId)
         coVerify(exactly = 0) { decoder.decode(any(), any()) }
     }

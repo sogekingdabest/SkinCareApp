@@ -1,11 +1,19 @@
 package com.monsteraltech.skincare.body.mole.model
 import com.monsteraltech.skincare.analysis.ABCDEAnalyzerOpenCV
 import java.io.Serializable
+/**
+ * Puntuaciones guardadas de una observación.
+ *
+ * [diameterScore] es null cuando el diámetro no se midió en milímetros (sin
+ * referencia física de escala). Room guarda la columna como NOT NULL, así que
+ * el estado se conserva en los metadatos con [DIAMETER_MEASUREMENT_KEY].
+ * El valor por defecto 0 mantiene la lectura de registros antiguos.
+ */
 data class ABCDEScores(
     val asymmetryScore: Float = 0f,
     val borderScore: Float = 0f,
     val colorScore: Float = 0f,
-    val diameterScore: Float = 0f,
+    val diameterScore: Float? = 0f,
     val evolutionScore: Float? = null,
     val totalScore: Float = 0f
 ) : Serializable {
@@ -15,13 +23,16 @@ data class ABCDEScores(
             "asymmetryScore" to asymmetryScore,
             "borderScore" to borderScore,
             "colorScore" to colorScore,
-            "diameterScore" to diameterScore,
             "totalScore" to totalScore
         )
+        diameterScore?.let { map["diameterScore"] = it }
         evolutionScore?.let { map["evolutionScore"] = it }
         return map
     }
     companion object {
+        const val DIAMETER_MEASUREMENT_KEY = "diameterMeasurement"
+        const val DIAMETER_UNCALIBRATED = "UNCALIBRATED"
+
         fun fromMap(data: Map<String, Any>): ABCDEScores {
             return ABCDEScores(
                 asymmetryScore = (data["asymmetryScore"] as? Number)?.toFloat() ?: 0f,

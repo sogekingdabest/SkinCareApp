@@ -27,6 +27,7 @@ class AnalysisRecordFactory @Inject constructor(private val reports: AnalysisRep
             totalScore = result.abcdeResult.totalScore
         )
         val metadata = mapOf(
+            ABCDEScores.DIAMETER_MEASUREMENT_KEY to diameterMeasurement(result.abcdeResult.details.diameterDetails),
             "analysisStatus" to "COMPLETE",
             "aiAvailable" to true,
             "abcdeAvailable" to true,
@@ -57,4 +58,7 @@ class AnalysisRecordFactory @Inject constructor(private val reports: AnalysisRep
         )
     }
 
+    private fun diameterMeasurement(details: ABCDEAnalyzerOpenCV.DiameterDetails): String = when (details) {
+        is ABCDEAnalyzerOpenCV.DiameterDetails.Uncalibrated -> ABCDEScores.DIAMETER_UNCALIBRATED
+    }
 }

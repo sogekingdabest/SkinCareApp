@@ -7,6 +7,8 @@ import com.monsteraltech.skincare.body.mole.model.MoleData
 import java.util.Date
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LocalMoleMapperTest {
@@ -86,6 +88,39 @@ class LocalMoleMapperTest {
         assertEquals(analysis.combinedScore, restored.combinedScore)
         assertEquals(true, restored.analysisMetadata["validCapture"])
     }
+    @Test
+    fun `an unmeasured diameter survives the not-null column as an explicit state`() {
+        val analysis = AnalysisData(
+            id = "analysis-2",
+            moleId = "mole-1",
+            analysisResult = "Resultado",
+            riskLevel = "LOW",
+            recommendation = "Seguimiento",
+            abcdeScores = ABCDEScores(asymmetryScore = 1f, diameterScore = null, totalScore = 3f),
+            analysisMetadata = mapOf("validCapture" to true)
+        )
+
+        val entity = mapper.toEntity(analysis, "user-1")
+        assertEquals(0f, entity.diameterScore)
+        assertTrue(entity.analysisMetadataJson.contains("\"diameterMeasurement\":\"UNCALIBRATED\""))
+
+        val restored = mapper.toModel(entity)
+        assertNull(restored.abcdeScores.diameterScore)
+        assertEquals(analysis.abcdeScores, restored.abcdeScores)
+        assertEquals(true, restored.analysisMetadata["validCapture"])
+    }
+
+    @Test
+    fun `a stored diameter without the uncalibrated marker keeps its historical score`() {
+        val legacy = mapper.toEntity(
+            AnalysisData(id = "old", moleId = "mole-1", abcdeScores = ABCDEScores(diameterScore = 2f)),
+            "user-1"
+        )
+        assertEquals(2f, mapper.toModel(legacy).abcdeScores.diameterScore)
+        val zero = mapper.toEntity(AnalysisData(id = "old-zero", moleId = "mole-1"), "user-1")
+        assertEquals(0f, mapper.toModel(zero).abcdeScores.diameterScore)
+    }
+
     @Test fun `region identity roundtrips without depending on stored name or color`() {
         val original = com.monsteraltech.skincare.body.mole.model.MoleData(id = "m", userId = "owner",
             bodyPart = "Changed label", bodyPartColorCode = "#AABBCC",

@@ -157,7 +157,6 @@ class AnalysisResultViewModel @Inject constructor(
     fun startAnalysis(
         photoPath: String,
         isFrontCamera: Boolean,
-        pixelDensity: Float,
         targetMoleId: String? = null,
         captureId: String = this.captureId
     ) {
@@ -197,7 +196,6 @@ class AnalysisResultViewModel @Inject constructor(
                 val outcome = imageAnalysisRunner.processImage(
                     bitmap = bitmap,
                     previousBitmap = null,
-                    pixelDensity = pixelDensity,
                     config = AnalysisConfiguration.default(),
                     onProgress = { progress ->
                         _analysisState.update { current ->

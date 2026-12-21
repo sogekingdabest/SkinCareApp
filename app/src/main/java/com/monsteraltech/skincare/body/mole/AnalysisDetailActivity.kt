@@ -11,6 +11,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.activity.viewModels
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
+import com.monsteraltech.skincare.R
 import com.monsteraltech.skincare.body.mole.model.AnalysisData
 import com.monsteraltech.skincare.body.mole.util.ImageLoadingUtil
 import com.monsteraltech.skincare.body.mole.util.RiskLevelTranslator
@@ -90,7 +91,7 @@ class AnalysisDetailActivity : AppCompatActivity() {
     private fun displayABCDEScoresDetailed(analysis: AnalysisData) {
         val scores = analysis.abcdeScores
         if (scores.totalScore > 0f || scores.asymmetryScore > 0f ||
-            scores.borderScore > 0f || scores.colorScore > 0f || scores.diameterScore > 0f) {
+            scores.borderScore > 0f || scores.colorScore > 0f || (scores.diameterScore ?: 0f) > 0f) {
             if (scores.asymmetryScore >= 0f) {
                 binding.asymmetryLayout.visibility = View.VISIBLE
                 binding.asymmetryScore.text = "${String.format("%.1f", scores.asymmetryScore)}/2"
@@ -112,12 +113,14 @@ class AnalysisDetailActivity : AppCompatActivity() {
             } else {
                 binding.colorLayout.visibility = View.GONE
             }
-            if (scores.diameterScore >= 0f) {
-                binding.diameterLayout.visibility = View.VISIBLE
-                binding.diameterScore.text = "${String.format("%.1f", scores.diameterScore)}/5"
-                binding.diameterProgress.progress = ((scores.diameterScore / 5f) * 100).toInt()
+            val diameterScore = scores.diameterScore
+            binding.diameterLayout.visibility = View.VISIBLE
+            binding.diameterProgress.visibility = if (diameterScore == null) View.INVISIBLE else View.VISIBLE
+            if (diameterScore == null) {
+                binding.diameterScore.setText(R.string.analysis_diameter_not_measured)
             } else {
-                binding.diameterLayout.visibility = View.GONE
+                binding.diameterScore.text = "${String.format("%.1f", diameterScore)}/5"
+                binding.diameterProgress.progress = ((diameterScore / 5f) * 100).toInt()
             }
             scores.evolutionScore?.let { evolutionScoreValue ->
                 if (evolutionScoreValue > 0f) {

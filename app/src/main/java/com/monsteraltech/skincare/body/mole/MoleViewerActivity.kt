@@ -206,7 +206,7 @@ class MoleViewerActivity : AppCompatActivity() {
     private fun renderAbcdeScores(analysisData: AnalysisData) {
         val scores = analysisData.abcdeScores
         val hasScores = scores.totalScore > 0f || scores.asymmetryScore > 0f ||
-                scores.borderScore > 0f || scores.colorScore > 0f || scores.diameterScore > 0f
+                scores.borderScore > 0f || scores.colorScore > 0f || (scores.diameterScore ?: 0f) > 0f
         if (!hasScores) {
             binding.asymmetryLayout.visibility = View.GONE
             binding.borderLayout.visibility = View.GONE
@@ -229,8 +229,14 @@ class MoleViewerActivity : AppCompatActivity() {
         binding.colorProgress.progress = ((scores.colorScore / 6f) * 100).toInt()
 
         binding.diameterLayout.visibility = View.VISIBLE
-        binding.diameterScore.text = "${String.format("%.1f", scores.diameterScore)}/5"
-        binding.diameterProgress.progress = ((scores.diameterScore / 5f) * 100).toInt()
+        val diameterScore = scores.diameterScore
+        binding.diameterProgress.visibility = if (diameterScore == null) View.INVISIBLE else View.VISIBLE
+        if (diameterScore == null) {
+            binding.diameterScore.setText(R.string.analysis_diameter_not_measured)
+        } else {
+            binding.diameterScore.text = "${String.format("%.1f", diameterScore)}/5"
+            binding.diameterProgress.progress = ((diameterScore / 5f) * 100).toInt()
+        }
 
         binding.abcdeTotalScore.text = if (scores.totalScore > 0f) {
             "Score ABCDE Total: ${String.format("%.1f", scores.totalScore)}"

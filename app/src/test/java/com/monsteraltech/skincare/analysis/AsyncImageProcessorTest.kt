@@ -29,7 +29,7 @@ class AsyncImageProcessorTest {
     init {
         every { engines.prepare(image, any()) } returns image
         coEvery { engines.infer(any()) } coAnswers { delay(50); ai }
-        coEvery { engines.analyzeABCDE(any(), any(), any()) } coAnswers { delay(100); abcde }
+        coEvery { engines.analyzeABCDE(any(), any()) } coAnswers { delay(100); abcde }
         every { engines.combine(ai, abcde) } returns combined
     }
 
@@ -50,7 +50,7 @@ class AsyncImageProcessorTest {
     }
 
     @Test fun `ABCDE failure preserves the actual AI signal`() = runTest {
-        coEvery { engines.analyzeABCDE(any(), any(), any()) } throws AnalysisError.ABCDEAnalysisError("segmentation")
+        coEvery { engines.analyzeABCDE(any(), any()) } throws AnalysisError.ABCDEAnalysisError("segmentation")
         val runner: ImageAnalysisRunner = AsyncImageProcessor(engines, StandardTestDispatcher(testScheduler))
         val result = runner.processImage(image) as AnalysisOutcome.Partial
         assertEquals(AnalysisSignal.Available(ai), result.ai)
@@ -60,7 +60,7 @@ class AsyncImageProcessorTest {
 
     @Test fun `both engines failing yields failure without fabricated scores`() = runTest {
         coEvery { engines.infer(any()) } throws AnalysisError.AIModelError("missing")
-        coEvery { engines.analyzeABCDE(any(), any(), any()) } throws AnalysisError.ABCDEAnalysisError("invalid")
+        coEvery { engines.analyzeABCDE(any(), any()) } throws AnalysisError.ABCDEAnalysisError("invalid")
         val runner: ImageAnalysisRunner = AsyncImageProcessor(engines, StandardTestDispatcher(testScheduler))
         assertTrue(runner.processImage(image) is AnalysisOutcome.Failed)
         verify(exactly = 0) { engines.combine(any(), any()) }
@@ -97,7 +97,7 @@ class AsyncImageProcessorTest {
 
     @Test fun `total deadline produces failure and cancels unfinished work`() = runTest {
         var stopped = false
-        coEvery { engines.analyzeABCDE(any(), any(), any()) } coAnswers {
+        coEvery { engines.analyzeABCDE(any(), any()) } coAnswers {
             try { awaitCancellation() } finally { stopped = true }
         }
         val runner: ImageAnalysisRunner = AsyncImageProcessor(engines, StandardTestDispatcher(testScheduler))
@@ -116,7 +116,7 @@ class AsyncImageProcessorTest {
         var stopped = 0
         val progress = mutableListOf<AnalysisProgress>()
         coEvery { engines.infer(any()) } coAnswers { try { awaitCancellation() } finally { stopped++ } }
-        coEvery { engines.analyzeABCDE(any(), any(), any()) } coAnswers { try { awaitCancellation() } finally { stopped++ } }
+        coEvery { engines.analyzeABCDE(any(), any()) } coAnswers { try { awaitCancellation() } finally { stopped++ } }
         val runner: ImageAnalysisRunner = AsyncImageProcessor(engines, StandardTestDispatcher(testScheduler))
         val job = async { runner.processImage(image, onProgress = progress::add) }
         runCurrent()
@@ -144,7 +144,7 @@ class AsyncImageProcessorTest {
         every { engines.prepare(image, any()) } throws AnalysisError.InvalidImageError("invalid")
         assertTrue(runner.processImage(image) is AnalysisOutcome.Failed)
         coVerify(exactly = 0) { engines.infer(any()) }
-        coVerify(exactly = 0) { engines.analyzeABCDE(any(), any(), any()) }
+        coVerify(exactly = 0) { engines.analyzeABCDE(any(), any()) }
     }
 
     @Test fun `temporary bitmap is released after children stop on cancellation`() = runTest {
@@ -152,7 +152,7 @@ class AsyncImageProcessorTest {
         every { engines.prepare(image, any()) } returns temporary
         var stopped = 0
         coEvery { engines.infer(any()) } coAnswers { try { awaitCancellation() } finally { stopped++ } }
-        coEvery { engines.analyzeABCDE(any(), any(), any()) } coAnswers { try { awaitCancellation() } finally { stopped++ } }
+        coEvery { engines.analyzeABCDE(any(), any()) } coAnswers { try { awaitCancellation() } finally { stopped++ } }
         every { temporary.recycle() } answers { assertEquals(2, stopped) }
         val runner: ImageAnalysisRunner = AsyncImageProcessor(engines, StandardTestDispatcher(testScheduler))
         val job = async { runner.processImage(image) }

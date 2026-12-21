@@ -10,6 +10,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.viewModels
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -86,7 +87,7 @@ class AnalysisResultActivity : AppCompatActivity() {
             captureArgs = CaptureArgs.read(intent, savedInstanceState, drafts)
             val args = requireNotNull(captureArgs)
             viewModel.startAnalysis(drafts.file(args.captureId).absolutePath, args.isFrontCamera,
-                resources.displayMetrics.density, args.moleId, args.captureId)
+                args.moleId, args.captureId)
         } catch (error: Exception) {
             showError(getString(R.string.analysis_image_load_error))
         }
@@ -539,8 +540,14 @@ class AnalysisResultActivity : AppCompatActivity() {
         binding.borderProgress.setProgress((abcdeResult.borderScore / 8f * 100).toInt(), true)
         binding.colorScore.text = String.format("%.1f/6", abcdeResult.colorScore)
         binding.colorProgress.setProgress((abcdeResult.colorScore / 6f * 100).toInt(), true)
-        binding.diameterScore.text = String.format("%.1f/5", abcdeResult.diameterScore)
-        binding.diameterProgress.setProgress((abcdeResult.diameterScore / 5f * 100).toInt(), true)
+        val diameterScore = abcdeResult.diameterScore
+        binding.diameterProgress.isInvisible = diameterScore == null
+        if (diameterScore == null) {
+            binding.diameterScore.setText(R.string.analysis_diameter_not_measured)
+        } else {
+            binding.diameterScore.text = String.format("%.1f/5", diameterScore)
+            binding.diameterProgress.setProgress((diameterScore / 5f * 100).toInt(), true)
+        }
         if (abcdeResult.evolutionScore != null) {
             binding.evolutionLayout.visibility = View.VISIBLE
             binding.evolutionScore.text = String.format("%.1f/3", abcdeResult.evolutionScore)
