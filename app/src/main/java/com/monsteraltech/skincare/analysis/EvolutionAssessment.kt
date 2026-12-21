@@ -30,17 +30,11 @@ sealed interface EvolutionAssessment {
 
         val description: String
             get() = buildString {
-                when {
-                    changes.shapeChange < NEGLIGIBLE_CHANGE && changes.colorChange < NEGLIGIBLE_CHANGE ->
-                        append("Sin cambios apreciables de forma ni color. ")
-                    else -> {
-                        if (changes.shapeChange > SHAPE_CHANGE_NOTICEABLE) append("Cambio de forma apreciable. ")
-                        if (changes.colorChange > COLOR_CHANGE_NOTICEABLE) append("Cambio de color apreciable. ")
-                        if (changes.shapeChange <= SHAPE_CHANGE_NOTICEABLE &&
-                            changes.colorChange <= COLOR_CHANGE_NOTICEABLE
-                        ) append("Cambios leves de forma o color. ")
-                    }
-                }
+                val shape = AbcdeScoring.shapeChangeAboveNoise(changes)
+                val color = AbcdeScoring.colorChangeAboveNoise(changes)
+                if (!shape && !color) append("Sin cambios por encima del margen de ruido de la comparación. ")
+                if (shape) append("Cambio de forma por encima del margen de ruido. ")
+                if (color) append("Cambio de color por encima del margen de ruido. ")
                 append("Tamaño no comparado (sin referencia de escala).")
             }
     }
@@ -55,10 +49,6 @@ sealed interface EvolutionAssessment {
     }
 
     companion object {
-        private const val NEGLIGIBLE_CHANGE = 0.1
-        private const val SHAPE_CHANGE_NOTICEABLE = 0.25
-        private const val COLOR_CHANGE_NOTICEABLE = 0.2
-
         /** Motivo legible de una abstención, para explicaciones e informes. */
         fun reasonText(reason: ObservationComparability.Reason): String = when (reason) {
             ObservationComparability.Reason.NO_BASELINE -> "no hay una observación anterior con imagen"

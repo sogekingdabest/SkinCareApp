@@ -123,6 +123,7 @@ class MelanomaAIDetector(private val context: Context) {
         if (abcdeResult.diameterScore?.let { it >= 3f } == true) {
             combinedScore *= 1.1f
         }
+        // Único punto donde pesa E: ni el total ABCDE ni la urgencia la cuentan.
         if (abcdeResult.evolutionScore?.let { it > 2f } == true) {
             combinedScore *= 1.3f
         }
@@ -252,7 +253,6 @@ class MelanomaAIDetector(private val context: Context) {
             abcdeResult.details.colorDetails.hasBlueWhite,
             abcdeResult.details.colorDetails.hasRedBlueCombination,
             abcdeResult.diameterScore?.let { it >= 4f } ?: false,
-            abcdeResult.evolutionScore?.let { it >= 2f } ?: false,
             abcdeResult.borderScore >= 6f
         ).count { it }
         return when {

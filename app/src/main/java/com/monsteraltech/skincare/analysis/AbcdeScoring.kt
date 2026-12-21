@@ -14,6 +14,9 @@ import com.monsteraltech.skincare.body.mole.domain.model.LesionChangeMeasurement
  * 0–8,9 que usan los umbrales, la normalización combinada y la comparación con
  * la valoración del usuario, sin sesgar el resultado hacia "bajo riesgo" como
  * haría contar el criterio ausente como 0.
+ *
+ * E no entra en el total ni en su banda de riesgo: pesa en un único punto, el
+ * ajuste ×1,3 de la puntuación combinada cuando E = 3 (ver MelanomaAIDetector).
  */
 object AbcdeScoring {
     const val ASYMMETRY_MAX = 2f
@@ -26,7 +29,6 @@ object AbcdeScoring {
     private const val BORDER_WEIGHT = 0.1f
     private const val COLOR_WEIGHT = 0.5f
     private const val DIAMETER_WEIGHT = 0.5f
-    private const val EVOLUTION_FACTOR = 0.2f
 
     private const val MEDIUM_RISK_THRESHOLD = 4.75f
     private const val HIGH_RISK_THRESHOLD = 6.8f
@@ -38,22 +40,22 @@ object AbcdeScoring {
 
     /**
      * Divisor histórico (11,9) de la puntuación combinada: máximo base más el
-     * máximo de E como si E se sumara. E multiplica (×(1 + 0,2E), máximo real
-     * 14,24); se conserva el valor para no mover las bandas de riesgo de los
-     * resultados sin evolución en este cambio.
+     * máximo de E como si E se sumara. E ya no entra en el total (máximo 8,9);
+     * se conserva el valor para no mover las bandas de riesgo combinadas, que
+     * siempre se calcularon sin evolución.
      */
     const val COMBINED_NORMALIZATION = BASE_MAX + EVOLUTION_MAX
 
     /**
+     * Total A–D, siempre en la escala 0–8,9.
+     *
      * @param diameter puntuación D o null si el diámetro no se ha medido.
-     * @param evolution puntuación E o null si no hay comparación temporal.
      */
     fun totalScore(
         asymmetry: Float,
         border: Float,
         color: Float,
-        diameter: Float?,
-        evolution: Float?
+        diameter: Float?
     ): Float {
         var measured = asymmetry * ASYMMETRY_WEIGHT + border * BORDER_WEIGHT + color * COLOR_WEIGHT
         var measuredMax = ASYMMETRY_MAX * ASYMMETRY_WEIGHT + BORDER_MAX * BORDER_WEIGHT +
@@ -62,26 +64,54 @@ object AbcdeScoring {
             measured += diameter * DIAMETER_WEIGHT
             measuredMax += DIAMETER_MAX * DIAMETER_WEIGHT
         }
-        var total = measured * (BASE_MAX / measuredMax)
-        if (evolution != null) total *= 1f + evolution * EVOLUTION_FACTOR
-        return total
+        return measured * (BASE_MAX / measuredMax)
     }
+
+    /**
+     * Margen de ruido de la forma (1 − IoU tras el registro). Dos fotos del
+     * mismo lunar sin cambios no solapan del todo por la segmentación; hasta
+     * IoU 0,70 se trata como la misma forma.
+     */
+    const val SHAPE_NOISE_FLOOR = 0.30
+
+    /** Margen de ruido del color (1 − correlación H-S), por luz y balance de blancos. */
+    const val COLOR_NOISE_FLOOR = 0.30
+
+    /** Cambio de forma claro: IoU ≤ 0,50 tras alinear. */
+    const val SHAPE_STRONG_CHANGE = 0.50
+
+    /** Cambio de color claro: correlación H-S ≤ 0,40. */
+    const val COLOR_STRONG_CHANGE = 0.60
+
+    fun shapeChangeAboveNoise(changes: LesionChangeMeasurements) = changes.shapeChange > SHAPE_NOISE_FLOOR
+
+    fun colorChangeAboveNoise(changes: LesionChangeMeasurements) = changes.colorChange > COLOR_NOISE_FLOOR
 
     /**
      * Puntuación E (0–3) de los cambios medidos sobre una pareja registrada.
      *
-     * Conserva los cortes 0,2/0,5/0,8 de la heurística anterior, que sumaba
-     * también el cambio de tamaño; sin referencia de escala el tamaño no entra.
-     * Son cortes heurísticos: falta medir en dispositivos reales la tasa de
-     * "cambio" entre dos fotos del mismo lunar sin cambios.
+     * Solo puntúa lo que supera un margen de ruido, separado de la compuerta de
+     * fiabilidad del registro (IoU ≥ 0,35, que por sí sola admitiría hasta 0,65
+     * de "cambio" de forma):
+     * - 0: ni forma ni color superan su margen;
+     * - 1: solo uno de los dos lo supera;
+     * - 2: los dos lo superan;
+     * - 3: los dos superan además su corte de cambio claro.
+     *
+     * Un solo canal nunca pasa de E = 1, porque el de forma es el que se mezcla
+     * con un registro dudoso. El tamaño no se compara (sin referencia de escala).
+     * Los márgenes y cortes son heurísticos y están pendientes de calibrar con
+     * pares reales sin cambios.
      */
     fun evolutionScore(changes: LesionChangeMeasurements): Float {
-        val totalChange = changes.shapeChange + changes.colorChange
+        val shape = shapeChangeAboveNoise(changes)
+        val color = colorChangeAboveNoise(changes)
         return when {
-            totalChange < 0.2 -> 0f
-            totalChange < 0.5 -> 1f
-            totalChange < 0.8 -> 2f
-            else -> EVOLUTION_MAX
+            shape && color && changes.shapeChange >= SHAPE_STRONG_CHANGE &&
+                changes.colorChange >= COLOR_STRONG_CHANGE -> EVOLUTION_MAX
+            shape && color -> 2f
+            shape || color -> 1f
+            else -> 0f
         }
     }
 

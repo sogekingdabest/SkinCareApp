@@ -138,7 +138,8 @@ class ABCDEAnalyzerOpenCV {
             val borderScore = calculateBorderScore(border)
             val colorScore = calculateColorScore(color)
             val evolutionScore = evolution.score
-            val totalScore = AbcdeScoring.totalScore(asymmetryScore, borderScore, colorScore, diameter.score, evolutionScore)
+            // E no modifica el total A–D: solo pesa en la puntuación combinada.
+            val totalScore = AbcdeScoring.totalScore(asymmetryScore, borderScore, colorScore, diameter.score)
             if (listOfNotNull(asymmetryScore, borderScore, colorScore, diameter.score, evolutionScore, totalScore).any { !it.isFinite() }) {
                 throw AnalysisError.ABCDEAnalysisError("Métricas ABCDE no válidas")
             }

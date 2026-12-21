@@ -121,13 +121,44 @@ class MelanomaAIDetectorTest {
             confidence = 0.7f,
             abcdeResult = abcdeResult(
                 totalScore = 6f,
+                border = 6f,
                 hasBlueWhite = true,
-                hasRedBlue = true,
-                evolution = measured(shape = 0.4, colour = 0.3)
+                hasRedBlue = true
             )
         )
-        assertEquals(2f, result.abcdeResult.evolutionScore)
         assertEquals(MelanomaAIDetector.UrgencyLevel.URGENT, result.urgencyLevel)
+    }
+
+    @Test
+    fun `una evolucion maxima solo multiplica la combinada una vez`() {
+        val strongChange = measured(shape = 0.6, colour = 0.7)
+        val withoutComparison = detector.combineResults(
+            0.4f, MelanomaAIDetector.RiskLevel.MEDIUM, 0.7f, abcdeResult(totalScore = 4f)
+        )
+        val result = detector.combineResults(
+            0.4f, MelanomaAIDetector.RiskLevel.MEDIUM, 0.7f, abcdeResult(totalScore = 4f, evolution = strongChange)
+        )
+
+        assertEquals(3f, result.abcdeResult.evolutionScore)
+        // 0,6·IA + 0,4·total/11,9, y después ×1,3 por E = 3; ningún otro ajuste.
+        val expected = (0.4f * 0.6f + 4f / AbcdeScoring.COMBINED_NORMALIZATION * 0.4f) * 1.3f
+        assertEquals(expected, result.combinedScore, 1e-6f)
+        assertEquals(withoutComparison.combinedScore * 1.3f, result.combinedScore, 1e-6f)
+    }
+
+    @Test
+    fun `la evolucion no cuenta como factor critico de urgencia`() {
+        val twoFactors = abcdeResult(totalScore = 1f, hasBlueWhite = true, hasRedBlue = true)
+        val withoutComparison = detector.combineResults(0.1f, MelanomaAIDetector.RiskLevel.VERY_LOW, 0.9f, twoFactors)
+        val result = detector.combineResults(
+            0.1f, MelanomaAIDetector.RiskLevel.VERY_LOW, 0.9f,
+            twoFactors.copy(evolution = measured(shape = 0.4, colour = 0.4))
+        )
+
+        assertEquals(2f, result.abcdeResult.evolutionScore)
+        // Con E como tercer factor crítico la urgencia pasaría a URGENT.
+        assertEquals(withoutComparison.urgencyLevel, result.urgencyLevel)
+        assertEquals(withoutComparison.combinedScore, result.combinedScore, 0f)
     }
 
     @Test
@@ -139,7 +170,7 @@ class MelanomaAIDetectorTest {
             abcdeResult = abcdeResult(
                 totalScore = 12f,
                 hasBlueWhite = true,
-                evolution = measured(shape = 0.5, colour = 0.5),
+                evolution = measured(shape = 0.6, colour = 0.7),
                 borderIrregularity = 0.5f
             )
         )
@@ -149,14 +180,15 @@ class MelanomaAIDetectorTest {
     }
 
     @Test
-    fun `una evolucion significativa activa el seguimiento`() {
+    fun `una evolucion medida activa el seguimiento aunque no haya cambios`() {
         val result = detector.combineResults(
             probability = 0.05f,
             riskLevel = MelanomaAIDetector.RiskLevel.VERY_LOW,
             confidence = 0.9f,
             abcdeResult = abcdeResult(totalScore = 1f, evolution = measured(shape = 0.2, colour = 0.1))
         )
-        assertEquals(1f, result.abcdeResult.evolutionScore)
+        // Sin cambios por encima del ruido: E = 0 medida, que también se sigue y se explica.
+        assertEquals(0f, result.abcdeResult.evolutionScore)
         assertTrue(result.shouldMonitor)
         val evolutionLine = result.explanations.single { it.contains("Evolución") }
         assertTrue(evolutionLine, evolutionLine.contains("Tamaño no comparado"))

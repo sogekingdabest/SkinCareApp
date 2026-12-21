@@ -645,8 +645,8 @@ class AnalysisResultViewModelTest {
         val evolution = evolutionSentToAnalysis()
 
         assertEquals(EvolutionAssessment.Measured(baselineObservation.id, registeredChanges), evolution)
-        // 0,18 de forma + 0,12 de color = 0,30: banda 0,2–0,5.
-        assertEquals(1f, evolution.score)
+        // 0,18 de forma y 0,12 de color quedan dentro del margen de ruido: E = 0 medida, no nula.
+        assertEquals(0f, evolution.score)
     }
 
     @Test

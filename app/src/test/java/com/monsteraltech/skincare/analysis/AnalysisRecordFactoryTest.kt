@@ -13,7 +13,7 @@ import org.junit.Test
 class AnalysisRecordFactoryTest {
     private val measuredEvolution = EvolutionAssessment.Measured(
         baselineObservationId = "observation-0",
-        changes = LesionChangeMeasurements("test-change-v1", shapeChange = 0.4, colorChange = 0.3)
+        changes = LesionChangeMeasurements("test-change-v1", shapeChange = 0.4, colorChange = 0.35)
     )
 
     private fun abcdeResult(
@@ -110,7 +110,7 @@ class AnalysisRecordFactoryTest {
         assertEquals("observation-0", metadata[AnalysisRecordFactory.EVOLUTION_BASELINE_KEY])
         assertEquals("test-change-v1", metadata[AnalysisRecordFactory.EVOLUTION_ALGORITHM_KEY])
         assertEquals(0.4, metadata[AnalysisRecordFactory.EVOLUTION_SHAPE_CHANGE_KEY])
-        assertEquals(0.3, metadata[AnalysisRecordFactory.EVOLUTION_COLOR_CHANGE_KEY])
+        assertEquals(0.35, metadata[AnalysisRecordFactory.EVOLUTION_COLOR_CHANGE_KEY])
         assertFalse(metadata.containsKey(AnalysisRecordFactory.EVOLUTION_REASON_KEY))
         assertTrue(record.analysisResult.contains("- Evolución: 2.0/3"))
     }
