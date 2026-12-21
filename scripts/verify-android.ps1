@@ -8,23 +8,53 @@ param(
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $PSScriptRoot
 
-if (-not $JavaHome) {
-    # Usar el mismo runtime que Android Studio evita diferencias con el IDE.
-    $studioRuntime = Join-Path $env:ProgramFiles 'Android\Android Studio\jbr'
-    if (Test-Path -LiteralPath (Join-Path $studioRuntime 'bin\java.exe')) {
-        $JavaHome = $studioRuntime
-    } elseif ($env:JAVA_HOME) {
-        $JavaHome = $env:JAVA_HOME
-    } else {
-        $javaCommand = Get-Command java.exe -ErrorAction Stop
-        $JavaHome = Split-Path -Parent (Split-Path -Parent $javaCommand.Source)
+function Get-JdkProblem([string] $Path) {
+    # Devuelve por qué la carpeta no sirve para ejecutar Gradle, o $null si sirve.
+    if (-not (Test-Path -LiteralPath $Path -PathType Container)) { return 'la carpeta no existe' }
+    foreach ($file in 'bin\java.exe', 'bin\javac.exe', 'lib\jvm.cfg') {
+        if (-not (Test-Path -LiteralPath (Join-Path $Path $file))) { return "falta $file" }
+    }
+    $versionLine = Select-String -LiteralPath (Join-Path $Path 'release') -Pattern '^JAVA_VERSION="(\d+)' -ErrorAction SilentlyContinue |
+        Select-Object -First 1
+    if ($versionLine) {
+        $major = [int] $versionLine.Matches[0].Groups[1].Value
+        if ($major -lt 17) { return "es Java $major y Gradle 9 necesita JDK 17 o posterior" }
+    }
+    $ErrorActionPreference = 'Continue'
+    & (Join-Path $Path 'bin\java.exe') -version 2>&1 | Out-Null
+    if ($LASTEXITCODE -ne 0) { return "java.exe no arranca (código $LASTEXITCODE)" }
+    return $null
+}
+
+if ($JavaHome) {
+    $problem = Get-JdkProblem $JavaHome
+    if ($problem) { throw "JavaHome no sirve como JDK ($problem): $JavaHome" }
+} else {
+    # Usar el mismo runtime que Android Studio evita diferencias con el IDE. Si está
+    # incompleto o es demasiado antiguo se prueba JAVA_HOME y después el java del PATH.
+    $candidates = @(
+        @{ Name = 'el JBR de Android Studio'; Path = Join-Path $env:ProgramFiles 'Android\Android Studio\jbr' }
+        @{ Name = 'JAVA_HOME'; Path = $env:JAVA_HOME }
+    )
+    $javaCommand = Get-Command java.exe -ErrorAction SilentlyContinue
+    if ($javaCommand) {
+        $candidates += @{ Name = 'el java del PATH'; Path = Split-Path -Parent (Split-Path -Parent $javaCommand.Source) }
+    }
+    foreach ($candidate in $candidates) {
+        if (-not $candidate.Path -or -not (Test-Path -LiteralPath $candidate.Path)) { continue }
+        $problem = Get-JdkProblem $candidate.Path
+        if (-not $problem) {
+            $JavaHome = $candidate.Path
+            break
+        }
+        Write-Warning "Se descarta $($candidate.Name) ($problem): $($candidate.Path)"
+    }
+    if (-not $JavaHome) {
+        throw 'No se encontró un JDK 17 o posterior utilizable; indica uno con -JavaHome.'
     }
 }
 
 $JavaHome = (Resolve-Path -LiteralPath $JavaHome).Path
-if (-not (Test-Path -LiteralPath (Join-Path $JavaHome 'bin\javac.exe'))) {
-    throw "JavaHome debe señalar a un JDK: $JavaHome"
-}
 
 $previousEnvironment = @{
     JAVA_HOME = $env:JAVA_HOME
