@@ -153,15 +153,15 @@ fun View.scrollAboveSystemBars(footer: View? = null, belowStatusBar: Boolean = f
 }
 
 /**
- * Contenedor que ocupa la pantalla entera por detrás de una barra flotante anclada al borde
- * inferior ([bar], como la navegación de MainActivity). Reserva los bordes laterales y pasa a
- * sus hijos como inset inferior todo lo que tapa la barra: su alto, su margen y la barra de
- * navegación del sistema. El contenido con [scrollAboveSystemBars] se desplaza por detrás de
- * la barra y termina por encima de ella.
+ * Contenedor que ocupa la pantalla entera por detrás de una barra anclada al borde inferior
+ * ([bar], como la navegación de MainActivity). Reserva los bordes laterales y pasa a sus hijos
+ * como inset inferior todo lo que tapa la barra: su alto, su margen y la barra de navegación del
+ * sistema. El contenido con [scrollAboveSystemBars] se desplaza por detrás de la barra y termina
+ * por encima de ella; en Compose llega como `WindowInsets.navigationBars`.
  *
  * La barra debe ser hermana del contenedor, y ambos deben llegar al borde inferior del padre.
  */
-fun View.reserveFloatingBottomBar(bar: View) {
+fun View.reserveBottomBar(bar: View) {
     val initialPaddingLeft = paddingLeft
     val initialPaddingRight = paddingRight
     var barCoverage = 0

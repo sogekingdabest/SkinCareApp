@@ -17,17 +17,17 @@ dispositivo, recordatorios y copias manuales cifradas.
   <tr><th>Acceso</th><th>Mapa corporal</th><th>Perfil local</th></tr>
   <tr>
     <td><img src="docs/screenshots/login.png" width="240" alt="Pantalla de acceso"></td>
-    <td><img src="docs/screenshots/body-map.png" width="240" alt="Mapa corporal"></td>
-    <td><img src="docs/screenshots/local-profile.png" width="240" alt="Perfil local vacío"></td>
+    <td><img src="docs/screenshots/body-map.png" width="240" alt="Mapa corporal con una luna en cada zona según los días desde la última foto"></td>
+    <td><img src="docs/screenshots/local-profile.png" width="240" alt="Cuenta con perfil local"></td>
   </tr>
 </table>
 
-Capturas reales obtenidas en un emulador con perfil vacío, sin datos personales
-ni fotografías de lesiones.
+Capturas reales obtenidas en un emulador. El mapa lleva lunares de ejemplo; no hay
+datos personales ni fotografías de lesiones.
 
 ## Tecnologías
 
-Kotlin · CameraX · OpenCV · LiteRT · Room · Hilt · Material Components · Firebase Authentication
+Kotlin · CameraX · OpenCV · LiteRT · Room · Hilt · Jetpack Compose · Material Components · Firebase Authentication
 
 ## Descargar
 

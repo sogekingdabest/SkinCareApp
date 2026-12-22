@@ -111,9 +111,12 @@ class NotificationSettingsActivity : AppCompatActivity() {
             switchVibration.isEnabled = isReady && !isSaving
             switchSound.isEnabled = isReady && !isSaving
             val moleOptionsEnabled = isReady && !isSaving && generalNotificationsEnabled && switchMoleCheckups.isChecked
-            layoutMoleOptions.alpha = if (moleOptionsEnabled) 1.0f else 0.5f
+            layoutMoleTime.alpha = if (moleOptionsEnabled) 1.0f else 0.5f
             layoutMoleTime.isEnabled = moleOptionsEnabled
-            layoutMoleFrequency.isEnabled = moleOptionsEnabled
+            // La frecuencia también marca cuándo toca revisar en el mapa, haya o no recordatorios.
+            val frequencyEnabled = isReady && !isSaving
+            layoutMoleFrequency.alpha = if (frequencyEnabled) 1.0f else 0.5f
+            layoutMoleFrequency.isEnabled = frequencyEnabled
             if (!generalNotificationsEnabled) {
                 cardNotificationDisabledMessage.visibility = View.VISIBLE
                 Log.d(TAG, "Mostrando mensaje de notificaciones desactivadas")
@@ -168,13 +171,11 @@ class NotificationSettingsActivity : AppCompatActivity() {
                 }
             }
             layoutMoleFrequency.setOnClickListener {
-                if (generalNotificationsEnabled && switchMoleCheckups.isChecked) {
-                    showFrequencyDialog(
-                            "Frecuencia de Revisión de Lunares",
-                            currentSettings.moleCheckupFrequency
-                    ) { frequency ->
-                        viewModel.setFrequency(frequency)
-                    }
+                showFrequencyDialog(
+                        "Frecuencia de Revisión de Lunares",
+                        currentSettings.moleCheckupFrequency
+                ) { frequency ->
+                    viewModel.setFrequency(frequency)
                 }
             }
         }

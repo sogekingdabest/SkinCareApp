@@ -112,4 +112,23 @@
     <color name="ripple_effect">#1F000000</color>
     <color name="card_shadow">#1F000000</color>
 
+    <!-- Mapa corporal y barra inferior -->
+    <color name="map_field">#A3CFC3</color>
+    <color name="map_ink">#0B282D</color>
+    <color name="map_body">#14464D</color>
+    <color name="map_body_faint">#5C908C</color>
+    <color name="map_body_line">#3B737A</color>
+    <color name="map_moon">#F4F0D6</color>
+    <color name="map_moon_dark">#0B2D33</color>
+    <color name="map_moon_full">#FFB43C</color>
+    <color name="map_capsule">#14464D</color>
+    <color name="map_on_capsule">#FFFFFF</color>
+    <color name="map_panel">#FFFFFF</color>
+    <color name="map_panel_ink">#0B282D</color>
+    <color name="map_panel_soft">#465F62</color>
+    <color name="map_rule">#D5E2DF</color>
+    <color name="map_pill">#C3E2D9</color>
+    <color name="map_handle">#A9BDB9</color>
+    <color name="map_action">#14464D</color>
+    <color name="map_on_action">#FFFFFF</color>
 </resources>

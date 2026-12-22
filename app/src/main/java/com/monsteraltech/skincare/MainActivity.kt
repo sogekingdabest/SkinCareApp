@@ -15,7 +15,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.lifecycle.lifecycleScope
 import com.monsteraltech.skincare.utils.InsetEdges
 import com.monsteraltech.skincare.utils.applySystemBarInsets
-import com.monsteraltech.skincare.utils.reserveFloatingBottomBar
+import com.monsteraltech.skincare.utils.reserveBottomBar
 import dagger.hilt.android.AndroidEntryPoint
 import com.monsteraltech.skincare.account.AccountProfileRepository
 import com.monsteraltech.skincare.camera.CameraActivity
@@ -58,13 +58,12 @@ class MainActivity : AppCompatActivity() {
         binding = ActivityMainBinding.inflate(layoutInflater)
         enableEdgeToEdge()
         setContentView(binding.root)
-        // La barra de estado la reserva cada fragment, para que su barra superior se dibuje detrás.
+        // La barra de estado la reserva cada fragment, para que su fondo se dibuje detrás.
         // El contenedor ocupa la pantalla entera y pasa a cada pestaña, como inset inferior, lo
-        // que tapa la barra flotante; su contenido con scroll termina por encima de ella.
-        binding.fragmentContainer.reserveFloatingBottomBar(binding.navigation)
-        // Sustituye el padding automático de BottomNavigationView: la barra flotante se
-        // separa de la de navegación con margen y conserva su altura.
-        binding.navigation.applySystemBarInsets(margin = InsetEdges(left = true, right = true, bottom = true))
+        // que tapa la barra; su contenido termina por encima de ella.
+        binding.fragmentContainer.reserveBottomBar(binding.navigation)
+        // Sustituye el padding automático de BottomNavigationView, que no cuenta los recortes laterales.
+        binding.navigation.applySystemBarInsets(padding = InsetEdges(left = true, right = true, bottom = true))
         lifecycleScope.launch {
             try {
                 themeManager.applyThemeFromUserSettings()
@@ -138,6 +137,8 @@ class MainActivity : AppCompatActivity() {
             setPrimaryNavigationFragment(selected)
         }.commitNow()
         selectedTab = itemId
+        // En horizontal los recortes dejan franjas a los lados: siguen el fondo de la pestaña.
+        binding.fragmentContainer.setBackgroundResource(if (tag == "my_body") R.color.map_field else 0)
         returnToBodyTabCallback.isEnabled = itemId != R.id.navigation_my_body
     }
 

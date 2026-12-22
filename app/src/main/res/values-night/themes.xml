@@ -102,9 +102,7 @@
     </style>
 
     <style name="Widget.SkinCare_TFM.BottomNavigation" parent="Widget.Material3.BottomNavigationView">
-        <item name="itemRippleColor">@color/md_theme_primary</item>
-        <item name="itemIconTint">@color/md_theme_onSurfaceVariant</item>
-        <item name="itemTextColor">@color/md_theme_onSurfaceVariant</item>
+        <item name="itemActiveIndicatorStyle">@style/Widget.SkinCare_TFM.BottomNavigation.Indicator</item>
     </style>
 
 </resources>

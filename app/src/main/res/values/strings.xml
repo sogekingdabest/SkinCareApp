@@ -228,12 +228,70 @@
     <string name="ui_changes_saved">Cambios guardados</string>
     <string name="ui_changes_discarded">Cambios descartados</string>
 
-    <!-- Strings para fragment de cuerpo -->
-    <string name="my_body_title">Mi Cuerpo</string>
-    <string name="body_instruction_title">Instrucciones</string>
-    <string name="body_instruction_description">Toca en cualquier parte del cuerpo para seleccionar la zona donde quieres analizar un lunar. Luego usa el botón de cámara para capturar la imagen.</string>
-    <string name="body_image_description">Imagen del cuerpo humano</string>
-    <string name="body_mask_description">Máscara de áreas del cuerpo</string>
+    <!-- Barra inferior -->
+    <string name="nav_body">Cuerpo</string>
+    <string name="nav_camera">Cámara</string>
+    <string name="nav_account">Cuenta</string>
+
+    <!-- Mapa corporal -->
+    <string name="map_title">Mi cuerpo</string>
+    <string name="map_figure_description">Cuerpo visto de frente</string>
+    <string name="map_unassigned_zone">Sin zona</string>
+    <plurals name="map_unassigned">
+        <item quantity="one">Ver %d lunar sin zona</item>
+        <item quantity="other">Ver %d lunares sin zona</item>
+    </plurals>
+    <string name="map_no_moles">Sin lunares</string>
+    <plurals name="map_mole_count">
+        <item quantity="one">%d lunar</item>
+        <item quantity="other">%d lunares</item>
+    </plurals>
+    <string name="map_due_count">%d por revisar</string>
+    <string name="map_zone_due">%1$s, %2$d por revisar</string>
+    <string name="map_zone_reviewed">%s, todo revisado</string>
+    <string name="map_legend_recent">Recién revisado</string>
+    <plurals name="map_legend_due">
+        <item quantity="one">Toca cada día</item>
+        <item quantity="other">Toca a los %d días</item>
+    </plurals>
+    <plurals name="map_legend_description">
+        <item quantity="one">Cada luna crece con los días desde la última foto. Luna llena: ha pasado %d día y toca revisar. Mide tiempo, no riesgo.</item>
+        <item quantity="other">Cada luna crece con los días desde la última foto. Luna llena: han pasado %d días y toca revisar. Mide tiempo, no riesgo.</item>
+    </plurals>
+    <plurals name="map_review_title">
+        <item quantity="one">%d lunar por revisar</item>
+        <item quantity="other">%d lunares por revisar</item>
+    </plurals>
+    <string name="map_more_moles">%d más</string>
+    <string name="map_review">Revisar</string>
+    <string name="map_all_reviewed">Todo revisado</string>
+    <plurals name="map_next_review">
+        <item quantity="one">La próxima revisión es mañana.</item>
+        <item quantity="other">La próxima revisión es en %d días.</item>
+    </plurals>
+    <string name="map_start_title">Empieza por un lunar</string>
+    <string name="map_start_text">Toca en el cuerpo la zona donde lo tienes y hazle la primera foto.</string>
+    <string name="map_loading">Cargando tus lunares…</string>
+    <string name="map_load_error">No se han podido cargar tus lunares</string>
+    <string name="map_load_error_text">Siguen guardados en este dispositivo. Vuelve a intentarlo.</string>
+    <string name="map_disclaimer">No sustituye la consulta con un profesional</string>
+    <string name="map_close_zone">Volver al cuerpo entero</string>
+    <string name="map_search_zone">Buscar en esta zona</string>
+    <string name="map_empty_zone">Aún no sigues ningún lunar aquí. Haz una foto para empezar.</string>
+    <string name="map_add_first_here">Añadir un lunar aquí</string>
+    <string name="map_add_another_here">Añadir otro lunar aquí</string>
+    <string name="map_unnamed_mole">Lunar sin nombre</string>
+    <string name="map_photo_today">Foto de hoy</string>
+    <plurals name="map_photo_days_ago">
+        <item quantity="one">Última foto ayer</item>
+        <item quantity="other">Última foto hace %d días</item>
+    </plurals>
+    <string name="map_photo_due">%s · Toca revisar</string>
+    <plurals name="map_photo_count">
+        <item quantity="one">%d foto</item>
+        <item quantity="other">%d fotos</item>
+    </plurals>
+
     <string name="app_logo_description">Logo de la aplicación SkinCare</string>
 
     <!-- Strings para menú de cuerpo -->

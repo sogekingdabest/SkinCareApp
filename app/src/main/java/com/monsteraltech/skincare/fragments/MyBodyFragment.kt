@@ -1,89 +1,62 @@
 package com.monsteraltech.skincare.fragments
-import android.annotation.SuppressLint
+
 import android.content.Intent
-import android.graphics.drawable.BitmapDrawable
 import android.os.Bundle
-import android.util.Log
 import android.view.LayoutInflater
-import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
-import android.widget.ImageView
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.fragment.app.Fragment
-import com.google.android.material.button.MaterialButton
+import androidx.fragment.app.viewModels
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.monsteraltech.skincare.R
 import com.monsteraltech.skincare.body.BodyPartActivity
 import com.monsteraltech.skincare.body.domain.BodyRegionId
-import com.monsteraltech.skincare.body.presentation.BodyRegions
+import com.monsteraltech.skincare.body.map.BodyMapActions
+import com.monsteraltech.skincare.body.map.BodyMapScreen
+import com.monsteraltech.skincare.body.map.BodyMapViewModel
+import com.monsteraltech.skincare.body.map.ZoneActions
+import com.monsteraltech.skincare.body.mole.MoleViewerArgs
 import com.monsteraltech.skincare.body.presentation.BodyRegionContract
+import com.monsteraltech.skincare.camera.CameraActivity
 import com.monsteraltech.skincare.utils.MedicalDisclaimerHelper
-import com.monsteraltech.skincare.utils.extendIntoStatusBar
-import com.monsteraltech.skincare.utils.scrollAboveSystemBars
+import dagger.hilt.android.AndroidEntryPoint
+
+/** Pestaña «Cuerpo». El aviso médico inicial lo muestra MainActivity. */
+@AndroidEntryPoint
 class MyBodyFragment : Fragment() {
-    @SuppressLint("ClickableViewAccessibility")
-    override fun onCreateView(
-        inflater: LayoutInflater, container: ViewGroup?,
-        savedInstanceState: Bundle?
-    ): View? {
-        val view = inflater.inflate(R.layout.fragment_body, container, false)
-        view.findViewById<View>(R.id.toolbar).extendIntoStatusBar()
-        // Termina por encima de la barra de navegación flotante de MainActivity.
-        view.findViewById<View>(R.id.bodyScrollView).scrollAboveSystemBars()
+    private val viewModel: BodyMapViewModel by viewModels()
 
-        val disclaimerHelper = MedicalDisclaimerHelper(requireContext())
-
-        val disclaimerButton = view.findViewById<MaterialButton>(R.id.disclaimerInfoButtonBody)
-        disclaimerButton?.setOnClickListener {
-            disclaimerHelper.showInformationalDisclaimer(requireActivity())
-        }
-        
-        val frontBodyImageAreas = view.findViewById<ImageView>(R.id.frontBodyImageAreas)
-        frontBodyImageAreas.post {
-            if (this.view !== view) return@post
-            val drawable = frontBodyImageAreas.drawable as? BitmapDrawable ?: return@post
-            val bitmap = drawable.bitmap
-            frontBodyImageAreas.setOnTouchListener { _, event ->
-                if (event.action == MotionEvent.ACTION_DOWN) {
-                    val imageViewWidth = frontBodyImageAreas.width
-                    val imageViewHeight = frontBodyImageAreas.height
-                    val bitmapWidth = bitmap.width
-                    val bitmapHeight = bitmap.height
-                    val imageViewAspect = imageViewWidth.toFloat() / imageViewHeight.toFloat()
-                    val bitmapAspect = bitmapWidth.toFloat() / bitmapHeight.toFloat()
-                    val x: Float
-                    val y: Float
-                    if (imageViewAspect > bitmapAspect) {
-                        val scaledWidth = (bitmapAspect * imageViewHeight).toInt()
-                        val horizontalPadding = (imageViewWidth - scaledWidth) / 2
-                        x = ((event.x - horizontalPadding) * bitmapWidth / scaledWidth).toInt().toFloat()
-                        y = (event.y * bitmapHeight / imageViewHeight).toInt().toFloat()
-                    } else {
-                        val scaledHeight = (imageViewWidth / bitmapAspect).toInt()
-                        val verticalPadding = (imageViewHeight - scaledHeight) / 2
-                        x = (event.x * bitmapWidth / imageViewWidth).toInt().toFloat()
-                        y = ((event.y - verticalPadding) * bitmapHeight / scaledHeight).toInt().toFloat()
-                    }
-                    Log.d("MyBodyFragment", "Touch at: x=$x, y=$y")
-                    if (x >= 0 && y >= 0 && x < bitmap.width && y < bitmap.height) {
-                        val pixelColor = bitmap.getPixel(x.toInt(), y.toInt())
-                        Log.d("MyBodyFragment", String.format("Pixel color: #%08X", pixelColor))
-                        BodyRegions.fromMaskColor(pixelColor)?.let(::handleRegionClick)
-                    }
-                }
-                true
+    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
+        val actions = BodyMapActions(
+            openZone = viewModel::openZone,
+            zone = ZoneActions(
+                close = viewModel::closeZone,
+                openMole = { startActivity(MoleViewerArgs(it).toIntent(requireContext())) },
+                addMole = { openForRegion(CameraActivity::class.java, it) },
+                search = { openForRegion(BodyPartActivity::class.java, it) },
+            ),
+            retry = viewModel::retry,
+            showDisclaimer = { MedicalDisclaimerHelper(requireContext()).showInformationalDisclaimer(requireActivity()) },
+        )
+        return ComposeView(requireContext()).apply {
+            id = R.id.body_map
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                val state by viewModel.uiState.collectAsStateWithLifecycle()
+                val openZone by viewModel.openZone.collectAsStateWithLifecycle()
+                BodyMapScreen(state, openZone, actions)
             }
         }
-        return view
     }
-    
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        super.onViewCreated(view, savedInstanceState)
 
-        MedicalDisclaimerHelper(requireContext()).showInitialDisclaimerIfNeeded(requireActivity())
+    override fun onResume() {
+        super.onResume()
+        viewModel.refresh()
     }
-    private fun handleRegionClick(region: BodyRegionId) {
-        val intent = Intent(requireContext(), BodyPartActivity::class.java)
-        intent.putExtra(BodyRegionContract.EXTRA_REGION_ID, region.value)
-        startActivity(intent)
-    }
+
+    private fun openForRegion(screen: Class<*>, region: BodyRegionId) =
+        startActivity(Intent(requireContext(), screen).putExtra(BodyRegionContract.EXTRA_REGION_ID, region.value))
 }
