@@ -24,8 +24,8 @@ import org.junit.Test
 import org.junit.Before
 import dagger.hilt.android.EntryPointAccessors
 import com.monsteraltech.skincare.testing.TestingDependencies
+import com.monsteraltech.skincare.utils.OpenCvLibrary
 import org.junit.runner.RunWith
-import org.opencv.android.OpenCVLoader
 
 @RunWith(AndroidJUnit4::class)
 class CaptureImagesTest {
@@ -37,7 +37,6 @@ class CaptureImagesTest {
     }
 
     @Test fun luminanceRotationUsesRealOpenCvAndBothSensorStrides() {
-        assertTrue(OpenCVLoader.initLocal())
         val expected = mapOf(
             0 to byteArrayOf(1, 2, 3, 4, 5, 6),
             90 to byteArrayOf(4, 1, 5, 2, 6, 3),
@@ -46,7 +45,7 @@ class CaptureImagesTest {
         )
         for ((rotation, pixels) in expected) {
             val image = image(rotation)
-            val frame = OpenCvCameraFrameDecoder().decode(image, false)
+            val frame = OpenCvCameraFrameDecoder(OpenCvLibrary()).decode(image, false)
             try {
                 assertEquals(if (rotation % 180 == 0) 3 else 2, frame.width)
                 assertEquals(if (rotation % 180 == 0) 2 else 3, frame.height)
@@ -60,11 +59,10 @@ class CaptureImagesTest {
     }
 
     @Test fun incompleteSensorPlaneCannotBecomeAnAnalyzableImage() {
-        assertTrue(OpenCVLoader.initLocal())
         val image = image(90, byteArrayOf(1, 2))
         try {
             try {
-                OpenCvCameraFrameDecoder().decode(image, false)
+                OpenCvCameraFrameDecoder(OpenCvLibrary()).decode(image, false)
                 fail("Expected an invalid luminance plane")
             } catch (_: IllegalArgumentException) { }
         } finally { image.close() }

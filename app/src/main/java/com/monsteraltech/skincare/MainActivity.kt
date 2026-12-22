@@ -30,7 +30,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.opencv.android.OpenCVLoader
 import javax.inject.Inject
 @AndroidEntryPoint
 class MainActivity : AppCompatActivity() {
@@ -72,11 +71,6 @@ class MainActivity : AppCompatActivity() {
             } catch (e: Exception) {
                 Log.w("MainActivity", "Error al aplicar tema: ${e.message}")
             }
-        }
-        if (!OpenCVLoader.initLocal()) {
-            Log.d("OpenCV", "Unable to load OpenCV!")
-        } else {
-            Log.d("OpenCV", "OpenCV loaded successfully")
         }
         binding.navigation.setOnItemSelectedListener { item ->
             when (item.itemId) {

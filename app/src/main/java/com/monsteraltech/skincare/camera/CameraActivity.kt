@@ -41,12 +41,14 @@ import com.monsteraltech.skincare.camera.guidance.ExperimentalCapturePreferences
 import com.monsteraltech.skincare.camera.guidance.GuideState
 import com.monsteraltech.skincare.camera.guidance.SimplifiedGuidanceManager
 import com.monsteraltech.skincare.utils.InsetEdges
+import com.monsteraltech.skincare.utils.OpenCvLibrary
 import com.monsteraltech.skincare.utils.UIUtils
 import com.monsteraltech.skincare.utils.applySystemBarInsets
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import org.opencv.android.OpenCVLoader
+import kotlinx.coroutines.withContext
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
@@ -54,6 +56,7 @@ import java.util.concurrent.Executors
 class CameraActivity : AppCompatActivity() {
     private val captureViewModel: CameraCaptureViewModel by viewModels()
     @Inject lateinit var frameProcessorFactory: CaptureFrameProcessorFactory
+    @Inject lateinit var openCv: OpenCvLibrary
     private lateinit var frameProcessor: CaptureFrameProcessor
     companion object {
         private const val TAG = "CameraActivity"
@@ -72,7 +75,7 @@ class CameraActivity : AppCompatActivity() {
     private var currentGuidanceResult: SimplifiedGuidanceManager.GuidanceResult? = null
     private var captureValidityModelEnabled = false
 
-    private var isOpenCVInitialized = false
+    private var isOpenCvReady = false
     private var isCameraBound = false
     private var boundCamera: Camera? = null
 
@@ -146,7 +149,7 @@ class CameraActivity : AppCompatActivity() {
             }
         }
         cameraExecutor = Executors.newSingleThreadExecutor()
-        isOpenCVInitialized = initializeOpenCV()
+        loadOpenCv()
 
         digitalZoomController = DigitalZoomController(this)
         zoomControlsView.setZoomControlListener(object : ZoomControlsView.ZoomControlListener {
@@ -195,18 +198,15 @@ class CameraActivity : AppCompatActivity() {
     private fun hasCameraPermission(): Boolean =
         ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
 
-    private fun initializeOpenCV(): Boolean {
-        return try {
-            val initialized = OpenCVLoader.initLocal()
-            if (!initialized) {
-                Log.e(TAG, "OpenCV initialization failed")
-                UIUtils.showErrorToast(this, getString(R.string.ui_error))
+    /** La cámara se puede abrir mientras tanto: el guiado empieza cuando están listas las dos. */
+    private fun loadOpenCv() {
+        lifecycleScope.launch {
+            isOpenCvReady = withContext(Dispatchers.IO) { openCv.load() }
+            if (!isOpenCvReady) {
+                UIUtils.showErrorToast(this@CameraActivity, getString(R.string.ui_error))
+            } else if (isCameraBound) {
+                frameProcessor.start()
             }
-            initialized
-        } catch (e: Exception) {
-            Log.e(TAG, "Error during OpenCV initialization", e)
-            UIUtils.showErrorToast(this, getString(R.string.ui_error))
-            false
         }
     }
 
@@ -272,7 +272,7 @@ class CameraActivity : AppCompatActivity() {
                 isCameraBound = true
                 currentGuidanceResult = null
                 captureButton.isEnabled = false
-                if (isOpenCVInitialized) frameProcessor.start()
+                if (isOpenCvReady) frameProcessor.start()
                 Log.d(TAG, "Cámara iniciada con análisis en tiempo real")
             } catch (e: Exception) {
                 Log.e(TAG, "Error iniciando cámara", e)

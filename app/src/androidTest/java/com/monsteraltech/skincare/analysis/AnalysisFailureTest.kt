@@ -4,18 +4,18 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.monsteraltech.skincare.utils.OpenCvLibrary
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.opencv.android.OpenCVLoader
 
 @RunWith(AndroidJUnit4::class)
 class AnalysisFailureTest {
     @Test fun preprocessingKeepsTheExistingDimensionLimitAndOriginalImage() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext
-        val engines = NativeAnalysisEngines(context)
+        val engines = NativeAnalysisEngines(context, OpenCvLibrary())
         val bitmap = Bitmap.createBitmap(1536, 128, Bitmap.Config.ARGB_8888)
         var prepared: Bitmap? = null
         try {
@@ -32,11 +32,10 @@ class AnalysisFailureTest {
     }
 
     @Test fun unsegmentableImageIsAFailureInsteadOfSyntheticLowRisk() = runBlocking {
-        assertTrue(OpenCVLoader.initLocal())
         val context = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext
         val bitmap = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
         bitmap.eraseColor(Color.rgb(190, 155, 135))
-        val runner: ImageAnalysisRunner = AsyncImageProcessor(NativeAnalysisEngines(context), Dispatchers.Default)
+        val runner: ImageAnalysisRunner = AsyncImageProcessor(NativeAnalysisEngines(context, OpenCvLibrary()), Dispatchers.Default)
         try {
             val result = runner.processImage(bitmap, config = AnalysisConfiguration(enableAI = false))
             assertTrue("Expected failure for an image without a lesion, got $result", result is AnalysisOutcome.Failed)
@@ -50,7 +49,7 @@ class AnalysisFailureTest {
     @Test fun invalidBitmapCannotBecomeACombinedResult() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext
         val bitmap = Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888)
-        val runner: ImageAnalysisRunner = AsyncImageProcessor(NativeAnalysisEngines(context), Dispatchers.Default)
+        val runner: ImageAnalysisRunner = AsyncImageProcessor(NativeAnalysisEngines(context, OpenCvLibrary()), Dispatchers.Default)
         try {
             val result = runner.processImage(bitmap)
             assertTrue(result is AnalysisOutcome.Failed && result.error is AnalysisError.InvalidImageError)

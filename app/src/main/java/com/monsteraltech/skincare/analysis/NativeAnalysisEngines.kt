@@ -3,12 +3,14 @@ package com.monsteraltech.skincare.analysis
 import android.content.Context
 import android.graphics.Bitmap
 import androidx.core.graphics.scale
+import com.monsteraltech.skincare.utils.OpenCvLibrary
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import kotlin.math.sqrt
 
 class NativeAnalysisEngines @Inject constructor(
-    @ApplicationContext context: Context
+    @ApplicationContext context: Context,
+    private val openCv: OpenCvLibrary
 ) : AnalysisEngines {
     private val detector = lazy { MelanomaAIDetector(context) }
     private val analyzer = lazy { ABCDEAnalyzerOpenCV() }
@@ -31,8 +33,10 @@ class NativeAnalysisEngines @Inject constructor(
 
     override suspend fun infer(bitmap: Bitmap) = detector.value.runInference(bitmap)
 
-    override suspend fun analyzeABCDE(bitmap: Bitmap, evolution: EvolutionAssessment) =
-        analyzer.value.analyzeMole(bitmap, evolution)
+    override suspend fun analyzeABCDE(bitmap: Bitmap, evolution: EvolutionAssessment): ABCDEAnalyzerOpenCV.ABCDEResult {
+        openCv.requireLoaded()
+        return analyzer.value.analyzeMole(bitmap, evolution)
+    }
 
     override fun combine(ai: MelanomaAIDetector.AIInferenceResult, abcde: ABCDEAnalyzerOpenCV.ABCDEResult) =
         detector.value.combineResults(ai.probability, ai.riskLevel, ai.confidence, abcde, ai.modelIdentity)
