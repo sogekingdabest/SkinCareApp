@@ -49,4 +49,6 @@
     <integer name="animation_duration_short">150</integer>
     <integer name="animation_duration_medium">300</integer>
     <integer name="animation_duration_long">500</integer>
+    <dimen name="review_save_height">60dp</dimen>
+    <dimen name="review_save_margin">6dp</dimen>
 </resources>

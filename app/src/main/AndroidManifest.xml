@@ -58,6 +58,10 @@
             android:exported="false"
             android:theme="@style/Theme.SkinCare_TFM" />
         <activity
+            android:name=".body.review.ReviewActivity"
+            android:exported="false"
+            android:theme="@style/Theme.SkinCare_TFM" />
+        <activity
             android:name=".body.mole.MoleDetailActivity"
             android:exported="false" />
         <activity

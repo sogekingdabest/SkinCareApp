@@ -4,15 +4,10 @@ import android.graphics.Bitmap
 import com.monsteraltech.skincare.body.mole.domain.model.LesionRegistrationMetrics
 import com.monsteraltech.skincare.body.mole.domain.model.MoleObservation
 import com.monsteraltech.skincare.body.mole.domain.model.ObservationComparability
-import com.monsteraltech.skincare.body.mole.domain.model.ObservationImageMetrics
 import com.monsteraltech.skincare.body.mole.domain.usecase.EvaluateLesionRegistrationUseCase
 import com.monsteraltech.skincare.body.mole.domain.usecase.EvaluateObservationComparabilityUseCase
-import com.monsteraltech.skincare.camera.guidance.ImageQualityAnalyzer
 import com.monsteraltech.skincare.utils.OpenCvLibrary
 import kotlinx.coroutines.CancellationException
-import org.opencv.android.Utils
-import org.opencv.core.Mat
-import org.opencv.imgproc.Imgproc
 import javax.inject.Inject
 
 /**
@@ -44,8 +39,8 @@ class LocalObservationComparisonPreparer @Inject constructor(
 
         return try {
             openCv.requireLoaded()
-            val baselineMetrics = analyze(baselineBitmap)
-            val currentMetrics = analyze(currentBitmap)
+            val baselineMetrics = measureImage(baselineBitmap)
+            val currentMetrics = measureImage(currentBitmap)
             when (
                 val assessment = evaluator(
                     baselineObservationId = baseline.id,
@@ -88,29 +83,6 @@ class LocalObservationComparisonPreparer @Inject constructor(
         isReliable = { metrics -> evaluateRegistration(metrics) }
     )
 
-    private suspend fun analyze(bitmap: Bitmap): ObservationImageMetrics {
-        val rgba = Mat()
-        val gray = Mat()
-        return try {
-            Utils.bitmapToMat(bitmap, rgba)
-            Imgproc.cvtColor(rgba, gray, Imgproc.COLOR_RGBA2GRAY)
-            val quality = qualityAnalyzer.analyze(gray)
-            ObservationImageMetrics(
-                width = bitmap.width,
-                height = bitmap.height,
-                brightness = quality.brightness,
-                isOptimalLighting = quality.isOptimalLighting,
-                isOverexposed = quality.isOverexposed,
-                isUnderexposed = quality.isUnderexposed,
-                sharpness = quality.sharpness,
-                isBlurry = quality.isBlurry
-            )
-        } finally {
-            gray.release()
-            rgba.release()
-        }
-    }
-
     private fun unreadable(
         baseline: MoleObservation,
         detail: String?
@@ -125,10 +97,6 @@ class LocalObservationComparisonPreparer @Inject constructor(
         reason: ObservationComparability.Reason,
         detail: String?
     ) = notComparable(baseline.id, reason, detail)
-
-    private companion object {
-        val qualityAnalyzer = ImageQualityAnalyzer()
-    }
 }
 
 /**

@@ -5,11 +5,12 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 
-/** Lunar dibujado, centrado y con luz y nitidez suficientes para el ABCDE y la comparación. */
-internal fun syntheticLesion(): Bitmap {
-    val photo = Bitmap.createBitmap(600, 600, Bitmap.Config.ARGB_8888)
+/** Lunar dibujado, centrado y con luz y nitidez suficientes para el ABCDE y la comparación. [side] no cambia la escena. */
+internal fun syntheticLesion(side: Int = 600): Bitmap {
+    val photo = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     Canvas(photo).run {
+        scale(side / 600f, side / 600f)
         drawColor(Color.rgb(205, 160, 135))
         paint.color = Color.rgb(96, 58, 40)
         drawOval(220f, 235f, 380f, 365f, paint)

@@ -20,10 +20,10 @@ class CameraCaptureViewModelTest {
     @Test fun `a completed photo waits for the screen and retains capture time arguments`() {
         every { drafts.create() } returns CaptureDraftStore.Draft(id, File("fixture.jpg"))
         val model = CameraCaptureViewModel(drafts, profile, SavedStateHandle())
-        model.prepare(true, BodyRegionId.LEFT_ARM, "m", BodySide.BACK)
+        model.prepare(true, BodyRegionId.LEFT_ARM, "m", BodySide.BACK, review = true)
         assertTrue(model.isCapturing.value)
         model.completed(id)
-        assertEquals(CaptureArgs(id, true, BodyRegionId.LEFT_ARM, "m", BodySide.BACK), model.preview.value)
+        assertEquals(CaptureArgs(id, true, BodyRegionId.LEFT_ARM, "m", BodySide.BACK, review = true), model.preview.value)
         verify(exactly = 1) { drafts.markReady(id) }
         model.previewOpened("wrong")
         assertNotNull(model.preview.value)
@@ -34,9 +34,9 @@ class CameraCaptureViewModelTest {
     @Test fun `process restoration recovers a photo completed after state was saved`() {
         every { drafts.isReady(id) } returns true
         val saved = SavedStateHandle(mapOf("pendingCapture" to id, "captureOwner" to "fixture",
-            "captureFront" to true, "captureRegion" to "torso", "captureMole" to "m"))
+            "captureFront" to true, "captureRegion" to "torso", "captureMole" to "m", "captureReview" to true))
         val restored = CameraCaptureViewModel(drafts, profile, saved)
-        assertEquals(CaptureArgs(id, true, BodyRegionId.TORSO, "m"), restored.preview.value)
+        assertEquals(CaptureArgs(id, true, BodyRegionId.TORSO, "m", review = true), restored.preview.value)
         assertFalse(restored.isCapturing.value)
         verify(exactly = 0) { drafts.create() }
     }

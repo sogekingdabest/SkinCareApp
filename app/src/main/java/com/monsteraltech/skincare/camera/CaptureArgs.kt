@@ -13,7 +13,9 @@ data class CaptureArgs(
     val isFrontCamera: Boolean = false,
     val regionId: BodyRegionId? = null,
     val moleId: String? = null,
-    val side: BodySide = BodySide.UNSPECIFIED
+    val side: BodySide = BodySide.UNSPECIFIED,
+    /** Forma parte de la revisión encadenada de los lunares pendientes. */
+    val review: Boolean = false
 ) {
     fun toIntent(context: Context, destination: Class<*>): Intent = Intent(context, destination).apply {
         putExtra(MoleCaptureContract.EXTRA_CAPTURE_ID, captureId)
@@ -21,6 +23,7 @@ data class CaptureArgs(
         regionId?.let { putExtra(MoleCaptureContract.EXTRA_BODY_REGION_ID, it.value) }
         moleId?.let { putExtra(MoleCaptureContract.EXTRA_MOLE_ID, it) }
         putExtra(MoleCaptureContract.EXTRA_BODY_SIDE, side.value)
+        putExtra(MoleCaptureContract.EXTRA_REVIEW, review)
     }
 
     fun save(out: Bundle) {
@@ -37,7 +40,8 @@ data class CaptureArgs(
             intent.putExtra(MoleCaptureContract.EXTRA_CAPTURE_ID, id)
             intent.removeExtra(MoleCaptureContract.EXTRA_PHOTO_PATH)
             return CaptureArgs(id, intent.getBooleanExtra(MoleCaptureContract.EXTRA_IS_FRONT_CAMERA, false),
-                BodyRegionContract.read(intent), intent.getStringExtra(MoleCaptureContract.EXTRA_MOLE_ID)?.takeIf(String::isNotBlank), readSide(intent))
+                BodyRegionContract.read(intent), intent.getStringExtra(MoleCaptureContract.EXTRA_MOLE_ID)?.takeIf(String::isNotBlank), readSide(intent),
+                intent.getBooleanExtra(MoleCaptureContract.EXTRA_REVIEW, false))
         }
 
         fun readSide(intent: Intent): BodySide =

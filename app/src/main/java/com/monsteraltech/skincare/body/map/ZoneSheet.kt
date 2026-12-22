@@ -203,17 +203,18 @@ private fun PlaceButton(mole: MappedMole, actions: ZoneActions) {
 internal fun moleName(mole: MappedMole): String =
     mole.entry.title.ifBlank { stringResource(R.string.map_unnamed_mole) }
 
+/** @param sayDue añade que toca revisar; sobra donde solo hay pendientes. */
 @Composable
-private fun lastPhoto(mole: MappedMole): String {
+internal fun lastPhoto(mole: MappedMole, sayDue: Boolean = true): String {
     val days = mole.daysSincePhoto
     val ago = if (days == 0) stringResource(R.string.map_photo_today)
     else pluralStringResource(R.plurals.map_photo_days_ago, days, days)
-    return if (mole.due) stringResource(R.string.map_photo_due, ago) else ago
+    return if (mole.due && sayDue) stringResource(R.string.map_photo_due, ago) else ago
 }
 
 /** Glide sigue siendo el cargador de la app y sabe leer las referencias privadas. */
 @Composable
-private fun MolePhoto(reference: String, modifier: Modifier = Modifier) {
+internal fun MolePhoto(reference: String, modifier: Modifier = Modifier) {
     val colors = LocalBodyMapColors.current
     Box(modifier.background(colors.rule)) {
         AndroidView(

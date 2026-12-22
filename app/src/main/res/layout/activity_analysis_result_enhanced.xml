@@ -1122,4 +1122,26 @@
 
     </androidx.core.widget.NestedScrollView>
 
+    <!-- En la revisión encadenada, guardar y seguir está siempre a mano -->
+    <FrameLayout
+        android:id="@+id/reviewBar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:background="?attr/colorSurface"
+        android:elevation="8dp"
+        android:visibility="gone">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/reviewSaveButton"
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/review_save_height"
+            android:layout_marginHorizontal="16dp"
+            android:layout_marginVertical="@dimen/review_save_margin"
+            android:enabled="false"
+            android:text="@string/review_save_and_continue"
+            android:textSize="18sp"
+            app:cornerRadius="30dp" />
+    </FrameLayout>
+
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

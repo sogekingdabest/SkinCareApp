@@ -34,7 +34,8 @@ class CameraCaptureViewModel @Inject constructor(
     }
 
     fun prepare(
-        front: Boolean, region: BodyRegionId?, moleId: String?, side: BodySide = BodySide.UNSPECIFIED
+        front: Boolean, region: BodyRegionId?, moleId: String?, side: BodySide = BodySide.UNSPECIFIED,
+        review: Boolean = false
     ): CaptureDraftStore.Draft {
         check(!_isCapturing.value && _preview.value == null)
         val draft = drafts.create()
@@ -44,6 +45,7 @@ class CameraCaptureViewModel @Inject constructor(
         saved["captureRegion"] = region?.value
         saved["captureMole"] = moleId
         saved["captureSide"] = side.value
+        saved["captureReview"] = review
         _isCapturing.value = true
         return draft
     }
@@ -72,5 +74,5 @@ class CameraCaptureViewModel @Inject constructor(
 
     private fun arguments(id: String) = CaptureArgs(id, saved["captureFront"] ?: false,
         BodyRegionId.fromValue(saved["captureRegion"]), saved["captureMole"],
-        BodySide.fromValue(saved["captureSide"]) ?: BodySide.UNSPECIFIED)
+        BodySide.fromValue(saved["captureSide"]) ?: BodySide.UNSPECIFIED, saved["captureReview"] ?: false)
 }

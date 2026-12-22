@@ -1,7 +1,9 @@
 package com.monsteraltech.skincare.camera
 import android.Manifest
 import android.graphics.Color
+import android.graphics.Outline
 import android.view.View
+import android.view.ViewOutlineProvider
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import com.monsteraltech.skincare.body.domain.BodyRegionId
@@ -28,12 +30,15 @@ import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
+import androidx.core.view.isVisible
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.bumptech.glide.Glide
 import com.google.android.material.floatingactionbutton.FloatingActionButton
 import com.monsteraltech.skincare.BuildConfig
 import com.monsteraltech.skincare.R
+import com.monsteraltech.skincare.body.mole.util.ImageLoadingUtil
 import com.monsteraltech.skincare.camera.guidance.CaptureGuidanceConfig
 import com.monsteraltech.skincare.camera.guidance.CaptureGuidanceOverlay
 import com.monsteraltech.skincare.camera.guidance.CaptureState
@@ -47,6 +52,7 @@ import com.monsteraltech.skincare.utils.applySystemBarInsets
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.concurrent.ExecutorService
@@ -55,12 +61,16 @@ import java.util.concurrent.Executors
 @AndroidEntryPoint
 class CameraActivity : AppCompatActivity() {
     private val captureViewModel: CameraCaptureViewModel by viewModels()
+    private val followUpViewModel: FollowUpViewModel by viewModels()
     @Inject lateinit var frameProcessorFactory: CaptureFrameProcessorFactory
     @Inject lateinit var openCv: OpenCvLibrary
     private lateinit var frameProcessor: CaptureFrameProcessor
     companion object {
         private const val TAG = "CameraActivity"
         private const val HIGH_ZOOM_EXPOSURE_THRESHOLD = 2.0f
+
+        /** Deja ver a la vez la foto anterior y lo que enfoca la cámara. */
+        private const val PREVIOUS_PHOTO_ALPHA = 0.45f
     }
 
     private var cameraProvider: ProcessCameraProvider? = null
@@ -88,6 +98,8 @@ class CameraActivity : AppCompatActivity() {
     private lateinit var moleIndicator: ImageView
     private lateinit var moleIndicatorText: TextView
     private lateinit var guidanceMessageText: TextView
+    private lateinit var previousPhotoOverlay: ImageView
+    private lateinit var previousPhotoToggle: View
     private lateinit var digitalZoomController: DigitalZoomController
     private lateinit var zoomControlsView: ZoomControlsView
     private var bodyRegionId: BodyRegionId? = null
@@ -146,6 +158,8 @@ class CameraActivity : AppCompatActivity() {
                 launch { captureViewModel.isCapturing.collect { capturing ->
                     captureButton.isEnabled = !capturing && currentGuidanceResult?.state is CaptureState.ReadyToCapture
                 } }
+                launch { followUpViewModel.followUp.filterNotNull().collect(::showPreviousPhoto) }
+                launch { followUpViewModel.showsPrevious.collect(::renderPreviousPhoto) }
             }
         }
         cameraExecutor = Executors.newSingleThreadExecutor()
@@ -189,10 +203,45 @@ class CameraActivity : AppCompatActivity() {
         guidanceOverlay.updateConfig(guidanceConfig)
         findViewById<FrameLayout>(R.id.guidance_overlay_container).addView(guidanceOverlay)
 
+        previousPhotoOverlay = findViewById(R.id.previous_photo_overlay)
+        previousPhotoToggle = findViewById(R.id.previous_photo_toggle)
+        previousPhotoOverlay.alpha = PREVIOUS_PHOTO_ALPHA
+        previousPhotoOverlay.outlineProvider = GuideCircleOutline(guidanceConfig.guideCircleRadiusFraction)
+        previousPhotoOverlay.clipToOutline = true
+        previousPhotoToggle.applySystemBarInsets(margin = InsetEdges(top = true, right = true))
+        previousPhotoToggle.setOnClickListener { followUpViewModel.togglePrevious() }
+
         captureButton.isEnabled = false
         captureButton.setOnClickListener { takePhotoWithValidation() }
         previewView.contentDescription = getString(R.string.guidance_status_description)
         captureButton.contentDescription = getString(R.string.capture_button_description)
+    }
+
+    /** La foto guardada y la vista de la cámara tienen la misma forma y el mismo recorte, así que encajan. */
+    private fun showPreviousPhoto(followUp: FollowUpViewModel.FollowUp) {
+        val source = followUp.previous?.let { ImageLoadingUtil.getImageSource(this, it.reference) } ?: return
+        Glide.with(this).load(source).into(previousPhotoOverlay)
+        Glide.with(this).load(source).centerCrop().into(findViewById(R.id.previous_photo_thumbnail))
+        previousPhotoToggle.isVisible = true
+        renderPreviousPhoto(followUpViewModel.showsPrevious.value)
+    }
+
+    private fun renderPreviousPhoto(shown: Boolean) {
+        previousPhotoOverlay.isVisible = shown && previousPhotoToggle.isVisible
+        findViewById<TextView>(R.id.previous_photo_label)
+            .setText(if (shown) R.string.camera_previous_hide else R.string.camera_previous_show)
+        previousPhotoToggle.contentDescription = getString(
+            if (shown) R.string.camera_previous_hide_description else R.string.camera_previous_show_description)
+    }
+
+    /** Recorta la foto anterior al círculo de la guía: fuera de él solo estorbaría. */
+    private class GuideCircleOutline(private val radiusFraction: Float) : ViewOutlineProvider() {
+        override fun getOutline(view: View, outline: Outline) {
+            val radius = (minOf(view.width, view.height) * radiusFraction).toInt()
+            val x = view.width / 2
+            val y = view.height / 2
+            outline.setOval(x - radius, y - radius, x + radius, y + radius)
+        }
     }
 
     private fun hasCameraPermission(): Boolean =
@@ -361,7 +410,8 @@ class CameraActivity : AppCompatActivity() {
     private fun takePhoto() {
         val imageCapture = imageCapture ?: return
         if (captureViewModel.isCapturing.value || captureViewModel.preview.value != null) return
-        val draft = try { captureViewModel.prepare(currentCameraSelector == CameraSelector.DEFAULT_FRONT_CAMERA, bodyRegionId, targetMoleId, CaptureArgs.readSide(intent)) } catch (error: Exception) {
+        val draft = try { captureViewModel.prepare(currentCameraSelector == CameraSelector.DEFAULT_FRONT_CAMERA, bodyRegionId, targetMoleId,
+            CaptureArgs.readSide(intent), intent.getBooleanExtra(MoleCaptureContract.EXTRA_REVIEW, false)) } catch (error: Exception) {
             UIUtils.showErrorToast(this, getString(R.string.ui_error))
             return
         }

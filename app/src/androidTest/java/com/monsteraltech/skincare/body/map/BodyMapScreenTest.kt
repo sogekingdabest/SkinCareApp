@@ -94,12 +94,12 @@ class BodyMapScreenTest {
         assertEquals(listOf("mole:Costado", "add:TORSO:FRONT"), calls)
     }
 
-    @Test fun reviewOpensTheZoneOfTheMostOverdueMole() {
+    @Test fun reviewStartsTheChainedReviewOfTheDueMoles() {
         show(ready(mole("Codo", 8, BodyRegionId.LEFT_ARM), mole("Muslo", 30, BodyRegionId.RIGHT_LEG)))
         compose.onNodeWithText("2 lunares por revisar").assertIsDisplayed()
         compose.onNodeWithText("Muslo y Codo").assertIsDisplayed()
         compose.onNodeWithText("Revisar").performClick()
-        compose.runOnIdle { assertEquals(BodyRegionId.RIGHT_LEG, openZone) }
+        compose.runOnIdle { assertEquals(listOf("review") to null, calls to openZone) }
     }
 
     @Test fun theSelectorAnnouncesPendingMolesOnTheOtherSideAndTurnsTheBody() {
@@ -120,13 +120,6 @@ class BodyMapScreenTest {
         val right = compose.onNode(hasText("Brazo derecho") and hasClickAction()).assertTextContains("1 lunar").getBoundsInRoot()
         val left = compose.onNode(hasText("Brazo izquierdo") and hasClickAction()).getBoundsInRoot()
         assertTrue(right.left > left.right)
-    }
-
-    @Test fun reviewTurnsToTheSideOfTheMostOverdueMole() {
-        show(ready(mole("Escápula", 9, BodyRegionId.TORSO, BodyPoint(BodySide.BACK, 0.4, 0.2)), mole("Codo", 8, BodyRegionId.LEFT_ARM)))
-        compose.onNodeWithText("Revisar").performClick()
-        compose.runOnIdle { assertEquals(BodyRegionId.TORSO to BodySide.BACK, openZone to side) }
-        compose.onNodeWithText("Escápula").assertIsDisplayed()
     }
 
     @Test fun anOpenZoneOffersItsMolesFromTheOtherSide() {
@@ -253,6 +246,7 @@ class BodyMapScreenTest {
                 search = { calls += "search:$it" },
                 showSide = { side = it },
             ),
+            review = { calls += "review" },
             retry = { calls += "retry" },
             showDisclaimer = { calls += "disclaimer" },
         )
