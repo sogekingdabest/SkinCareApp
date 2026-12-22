@@ -239,6 +239,10 @@ class AnalysisResultViewModel @Inject constructor(
         return _comparisonPreparationState.value
     }
 
+    /** Lo que se sabe del cambio, aunque el resto del análisis no haya terminado. */
+    val evolution: EvolutionAssessment
+        get() = _comparisonPreparationState.value.toEvolutionAssessment()
+
     private fun ComparisonPreparationState.toEvolutionAssessment(): EvolutionAssessment = when (this) {
         is ComparisonPreparationState.Ready ->
             EvolutionAssessment.Measured(assessment.baselineObservationId, changes)

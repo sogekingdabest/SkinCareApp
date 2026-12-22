@@ -17,22 +17,12 @@
         <com.google.android.material.appbar.MaterialToolbar
             android:id="@+id/toolbar"
             android:layout_width="match_parent"
-            android:layout_height="?attr/actionBarSize"
+            android:layout_height="wrap_content"
+            android:minHeight="?attr/actionBarSize"
             android:background="?attr/colorSurface"
-            app:title="Análisis IA + ABCDE"
-            app:titleTextColor="?attr/colorOnSurface">
-
-            <ImageButton
-                android:id="@+id/infoButton"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_gravity="end"
-                android:layout_marginEnd="16dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:src="@drawable/ic_info"
-                android:contentDescription="Info ABCDE" />
-
-        </com.google.android.material.appbar.MaterialToolbar>
+            app:subtitleTextColor="?attr/colorOnSurfaceVariant"
+            app:title="@string/result_title"
+            app:titleTextColor="?attr/colorOnSurface" />
 
     </com.google.android.material.appbar.AppBarLayout>
 
@@ -155,805 +145,252 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:padding="16dp">
+            android:paddingHorizontal="20dp"
+            android:paddingTop="4dp"
+            android:paddingBottom="16dp">
 
-            <!-- Imagen del lunar -->
-            <com.google.android.material.card.MaterialCardView
+            <!-- En horizontal la actividad pone las dos partes una al lado de la otra -->
+            <LinearLayout
+                android:id="@+id/summary"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="16dp"
-                style="@style/Widget.SkinCare_TFM.Card">
-
-                <FrameLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content">
-
-                    <ImageView
-                        android:id="@+id/resultImageView"
-                        android:layout_width="match_parent"
-                        android:layout_height="250dp"
-                        android:scaleType="centerCrop" />
-
-                    <!-- Indicador de riesgo superpuesto -->
-                                            <View
-                        android:id="@+id/riskIndicator"
-                        android:layout_width="match_parent"
-                        android:layout_height="4dp"
-                        android:layout_gravity="bottom"
-                        android:background="?attr/colorPrimary" />
-
-                </FrameLayout>
-
-            </com.google.android.material.card.MaterialCardView>
-
-            <!-- Resultado principal -->
-            <com.google.android.material.card.MaterialCardView
-                android:id="@+id/analysisCard"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="16dp"
-                style="@style/Widget.SkinCare_TFM.Card">
+                android:baselineAligned="false"
+                android:orientation="vertical">
 
                 <LinearLayout
+                    android:id="@+id/summaryPhotos"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:padding="16dp">
+                    android:orientation="vertical">
 
+                    <!-- La foto anterior y la nueva con el mismo recorte -->
                     <LinearLayout
+                        android:id="@+id/resultPhotos"
                         android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:gravity="center_vertical">
+                        android:layout_height="@dimen/result_photo_height"
+                        android:background="@drawable/result_rounded"
+                        android:orientation="horizontal">
 
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="Score Combinado:"
-                            android:textSize="18sp"
-                            android:textStyle="bold" />
+                        <FrameLayout
+                            android:id="@+id/previousPhoto"
+                            android:layout_width="0dp"
+                            android:layout_height="match_parent"
+                            android:layout_weight="1"
+                            android:visibility="gone">
 
-                        <TextView
-                            android:id="@+id/combinedScoreText"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="8dp"
-                            android:text="--"
-                            android:textSize="24sp"
-                            android:textStyle="bold"
-                            android:textColor="?attr/colorPrimary" />
+                            <ImageView
+                                android:id="@+id/previousImageView"
+                                android:layout_width="match_parent"
+                                android:layout_height="match_parent"
+                                android:importantForAccessibility="no"
+                                android:scaleType="centerCrop" />
+                        </FrameLayout>
 
+                        <Space
+                            android:id="@+id/photoGap"
+                            android:layout_width="4dp"
+                            android:layout_height="match_parent"
+                            android:visibility="gone" />
+
+                        <FrameLayout
+                            android:layout_width="0dp"
+                            android:layout_height="match_parent"
+                            android:layout_weight="1">
+
+                            <ImageView
+                                android:id="@+id/resultImageView"
+                                android:layout_width="match_parent"
+                                android:layout_height="match_parent"
+                                android:contentDescription="@string/preview_new_photo"
+                                android:scaleType="centerCrop" />
+                        </FrameLayout>
                     </LinearLayout>
 
-                    <TextView
-                        android:id="@+id/aiProbabilityText"
+                    <!-- Debajo y no encima: con letra grande taparían el lunar -->
+                    <LinearLayout
+                        android:id="@+id/photoLabels"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:text="@string/analysis_ai_placeholder"
-                        android:textSize="14sp"
+                        android:layout_marginTop="6dp"
+                        android:baselineAligned="false"
+                        android:orientation="horizontal"
+                        android:visibility="gone">
+
+                        <TextView
+                            android:id="@+id/previousPhotoLabel"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginEnd="4dp"
+                            android:layout_weight="1"
+                            android:textAppearance="?attr/textAppearanceLabelLarge"
+                            android:textColor="?attr/colorOnSurfaceVariant" />
+
+                        <TextView
+                            android:id="@+id/newPhotoLabel"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:importantForAccessibility="no"
+                            android:text="@string/preview_new_photo"
+                            android:textAppearance="?attr/textAppearanceLabelLarge"
+                            android:textColor="?attr/colorOnSurfaceVariant" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/summaryText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:orientation="vertical">
+
+                    <!-- Qué ha cambiado -->
+                    <TextView
+                        android:id="@+id/changeTitle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:accessibilityHeading="true"
+                        android:accessibilityLiveRegion="polite"
+                        android:textAppearance="?attr/textAppearanceHeadlineSmall"
+                        android:textColor="?attr/colorOnSurface" />
+
+                    <TextView
+                        android:id="@+id/changeDetail"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:textAppearance="?attr/textAppearanceBodyLarge"
                         android:textColor="?attr/colorOnSurfaceVariant" />
 
                     <TextView
-                        android:id="@+id/riskLevelText"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:text="Riesgo: --"
-                        android:textSize="16sp"
-                        android:textStyle="bold" />
-
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="1dp"
-                        android:layout_marginVertical="12dp"
-                        android:background="?attr/colorOutline" />
-
-                    <TextView
-                        android:id="@+id/recommendationText"
+                        android:id="@+id/incompleteNotice"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="Analizando..."
-                        android:textSize="16sp"
-                        android:lineSpacingExtra="2dp" />
+                        android:layout_marginTop="12dp"
+                        android:text="@string/result_incomplete_detail"
+                        android:textAppearance="?attr/textAppearanceBodyLarge"
+                        android:textColor="?attr/colorOnSurface"
+                        android:visibility="gone" />
 
-                    <Button
-                        android:id="@+id/historyButton"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:text="Ver Evolución"
-                        android:visibility="gone"
-                        style="@style/Widget.MaterialComponents.Button.TextButton" />
-
-                </LinearLayout>
-
-            </com.google.android.material.card.MaterialCardView>
-
-            <!-- Análisis ABCDE detallado -->
-            <com.google.android.material.card.MaterialCardView
-                android:id="@+id/abcdeCard"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="16dp"
-                style="@style/Widget.SkinCare_TFM.Card">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:padding="16dp">
-
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="Análisis ABCDE"
-                        android:textSize="18sp"
-                        android:textStyle="bold"
-                        android:layout_marginBottom="12dp" />
-
-                    <!-- A - Asimetría -->
+                    <!-- Qué hacer -->
                     <LinearLayout
+                        android:id="@+id/adviceBox"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:layout_marginTop="16dp"
+                        android:background="@drawable/result_rounded"
                         android:orientation="horizontal"
-                        android:layout_marginBottom="8dp">
-
-                        <TextView
-                            android:layout_width="120dp"
-                            android:layout_height="wrap_content"
-                            android:text="A - Asimetría:"
-                            android:textStyle="bold"
-                            android:contentDescription="Criterio A: Asimetría del lunar" />
-
-                        <com.google.android.material.progressindicator.LinearProgressIndicator
-                            android:id="@+id/asymmetryProgress"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:layout_gravity="center_vertical"
-                            android:max="100"
-                            app:indicatorColor="?attr/colorPrimary"
-                            app:trackColor="?attr/colorSurfaceVariant"
-                            android:contentDescription="Progreso de evaluación de asimetría"
-                            android:importantForAccessibility="yes" />
-
-                        <TextView
-                            android:id="@+id/asymmetryScore"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="8dp"
-                            android:text="0/2"
-                            android:contentDescription="Puntuación de asimetría sobre 2 puntos" />
-
-                    </LinearLayout>
-
-                    <!-- B - Bordes -->
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:layout_marginBottom="8dp">
-
-                        <TextView
-                            android:layout_width="120dp"
-                            android:layout_height="wrap_content"
-                            android:text="B - Bordes:"
-                            android:textStyle="bold"
-                            android:contentDescription="Criterio B: Irregularidad de bordes del lunar" />
-
-                        <com.google.android.material.progressindicator.LinearProgressIndicator
-                            android:id="@+id/borderProgress"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:layout_gravity="center_vertical"
-                            android:max="100"
-                            app:indicatorColor="?attr/colorPrimary"
-                            app:trackColor="?attr/colorSurfaceVariant"
-                            android:contentDescription="Progreso de evaluación de bordes"
-                            android:importantForAccessibility="yes" />
-
-                        <TextView
-                            android:id="@+id/borderScore"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="8dp"
-                            android:text="0/8"
-                            android:contentDescription="Puntuación de bordes sobre 8 puntos" />
-
-                    </LinearLayout>
-
-                    <!-- C - Color -->
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:layout_marginBottom="8dp">
-
-                        <TextView
-                            android:layout_width="120dp"
-                            android:layout_height="wrap_content"
-                            android:text="C - Color:"
-                            android:textStyle="bold"
-                            android:contentDescription="Criterio C: Variación de color del lunar" />
-
-                        <com.google.android.material.progressindicator.LinearProgressIndicator
-                            android:id="@+id/colorProgress"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:layout_gravity="center_vertical"
-                            android:max="100"
-                            app:indicatorColor="?attr/colorPrimary"
-                            app:trackColor="?attr/colorSurfaceVariant"
-                            android:contentDescription="Progreso de evaluación de color"
-                            android:importantForAccessibility="yes" />
-
-                        <TextView
-                            android:id="@+id/colorScore"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="8dp"
-                            android:text="0/6"
-                            android:contentDescription="Puntuación de color sobre 6 puntos" />
-
-                    </LinearLayout>
-
-                    <!-- D - Diámetro -->
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:layout_marginBottom="8dp">
-
-                        <TextView
-                            android:layout_width="120dp"
-                            android:layout_height="wrap_content"
-                            android:text="D - Diámetro:"
-                            android:textStyle="bold"
-                            android:contentDescription="Criterio D: Tamaño del diámetro del lunar" />
-
-                        <com.google.android.material.progressindicator.LinearProgressIndicator
-                            android:id="@+id/diameterProgress"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:layout_gravity="center_vertical"
-                            android:max="100"
-                            app:indicatorColor="?attr/colorPrimary"
-                            app:trackColor="?attr/colorSurfaceVariant"
-                            android:contentDescription="Progreso de evaluación de diámetro"
-                            android:importantForAccessibility="yes" />
-
-                        <TextView
-                            android:id="@+id/diameterScore"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="8dp"
-                            android:text="0/5"
-                            android:contentDescription="Puntuación de diámetro sobre 5 puntos" />
-
-                    </LinearLayout>
-
-                    <!-- E - Evolución (opcional) -->
-                    <LinearLayout
-                        android:id="@+id/evolutionLayout"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:layout_marginBottom="8dp"
+                        android:padding="16dp"
+                        android:screenReaderFocusable="true"
                         android:visibility="gone">
 
-                        <TextView
-                            android:layout_width="120dp"
-                            android:layout_height="wrap_content"
-                            android:text="E - Evolución:"
-                            android:textStyle="bold"
-                            android:contentDescription="Criterio E: Evolución temporal del lunar" />
+                        <ImageView
+                            android:id="@+id/adviceIcon"
+                            android:layout_width="24dp"
+                            android:layout_height="24dp"
+                            android:layout_marginEnd="12dp"
+                            android:importantForAccessibility="no" />
 
-                        <com.google.android.material.progressindicator.LinearProgressIndicator
-                            android:id="@+id/evolutionProgress"
+                        <LinearLayout
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:layout_gravity="center_vertical"
-                            android:max="100"
-                            app:indicatorColor="?attr/colorPrimary"
-                            app:trackColor="?attr/colorSurfaceVariant"
-                            android:contentDescription="Progreso de evaluación de evolución"
-                            android:importantForAccessibility="yes" />
-
-                        <TextView
-                            android:id="@+id/evolutionScore"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="8dp"
-                            android:text="0/3"
-                            android:contentDescription="Puntuación de evolución sobre 3 puntos" />
-
-                    </LinearLayout>
-
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="1dp"
-                        android:layout_marginVertical="8dp"
-                        android:background="?attr/colorOutline" />
-
-                    <TextView
-                        android:id="@+id/abcdeTotalScore"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="Score ABCDE Total: --"
-                        android:textStyle="bold"
-                        android:textSize="16sp" />
-
-                </LinearLayout>
-
-            </com.google.android.material.card.MaterialCardView>
-
-            <!-- Valores ABCDE del Usuario -->
-            <com.google.android.material.card.MaterialCardView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="16dp"
-                style="@style/Widget.SkinCare_TFM.Card">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:padding="16dp">
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:gravity="center_vertical"
-                        android:layout_marginBottom="12dp">
-
-                        <TextView
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="Tus Valores ABCDE"
-                            android:textSize="18sp"
-                            android:textStyle="bold" />
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/toggleUserInputButton"
-                            android:layout_width="wrap_content"
-                            android:layout_height="36dp"
-                            android:text="Añadir"
-                            android:textSize="12sp"
-                            android:minWidth="80dp"
-                            style="@style/Widget.MaterialComponents.Button.TextButton"
-                            app:strokeColor="?attr/colorPrimary"
-                            app:strokeWidth="1dp" />
-
-                    </LinearLayout>
-
-                    <LinearLayout
-                        android:id="@+id/userInputContainer"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="vertical"
-                        android:visibility="gone">
-
-                        <TextView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:text="Introduce tus propios valores observados:"
-                            android:textSize="14sp"
-                            android:textColor="?attr/colorOnSurfaceVariant"
-                            android:layout_marginBottom="8dp" />
-
-                        <!-- A - Asimetría Usuario -->
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:orientation="vertical"
-                            android:layout_marginBottom="12dp">
-
-                            <LinearLayout
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:orientation="horizontal"
-                                android:gravity="center_vertical">
-
-                                <TextView
-                                    android:layout_width="0dp"
-                                    android:layout_height="wrap_content"
-                                    android:layout_weight="1"
-                                    android:text="A - Asimetría:"
-                                    android:textStyle="bold" />
-
-                                <ImageButton
-                                    android:id="@+id/asymmetryInfoButton"
-                                    android:layout_width="24dp"
-                                    android:layout_height="24dp"
-                                    android:layout_marginEnd="8dp"
-                                    android:background="?attr/selectableItemBackgroundBorderless"
-                                    android:src="@drawable/ic_info"
-                                    android:contentDescription="Información sobre asimetría"
-                                    android:scaleType="centerInside" />
-
-                                <TextView
-                                    android:id="@+id/userAsymmetryValue"
-                                    android:layout_width="50dp"
-                                    android:layout_height="wrap_content"
-                                    android:text="0.0/2"
-                                    android:textAlignment="center"
-                                    android:textSize="12sp" />
-
-                            </LinearLayout>
-
-                            <com.google.android.material.slider.Slider
-                                android:id="@+id/userAsymmetrySlider"
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:valueFrom="0.0"
-                                android:valueTo="2.0"
-                                android:stepSize="0.1"
-                                android:value="0.0"
-                                app:thumbColor="?attr/colorSecondary"
-                                app:trackColorActive="?attr/colorSecondary"
-                                app:trackColorInactive="?attr/colorSurfaceVariant" />
-
-                        </LinearLayout>
-
-                        <!-- B - Bordes Usuario -->
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:orientation="vertical"
-                            android:layout_marginBottom="12dp">
-
-                            <LinearLayout
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:orientation="horizontal"
-                                android:gravity="center_vertical">
-
-                                <TextView
-                                    android:layout_width="0dp"
-                                    android:layout_height="wrap_content"
-                                    android:layout_weight="1"
-                                    android:text="B - Bordes:"
-                                    android:textStyle="bold" />
-
-                                <ImageButton
-                                    android:id="@+id/borderInfoButton"
-                                    android:layout_width="24dp"
-                                    android:layout_height="24dp"
-                                    android:layout_marginEnd="8dp"
-                                    android:background="?attr/selectableItemBackgroundBorderless"
-                                    android:src="@drawable/ic_info"
-                                    android:contentDescription="Información sobre bordes"
-                                    android:scaleType="centerInside" />
-
-                                <TextView
-                                    android:id="@+id/userBorderValue"
-                                    android:layout_width="50dp"
-                                    android:layout_height="wrap_content"
-                                    android:text="0.0/8"
-                                    android:textAlignment="center"
-                                    android:textSize="12sp" />
-
-                            </LinearLayout>
-
-                            <com.google.android.material.slider.Slider
-                                android:id="@+id/userBorderSlider"
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:valueFrom="0.0"
-                                android:valueTo="8.0"
-                                android:stepSize="0.1"
-                                android:value="0.0"
-                                app:thumbColor="?attr/colorSecondary"
-                                app:trackColorActive="?attr/colorSecondary"
-                                app:trackColorInactive="?attr/colorSurfaceVariant" />
-
-                        </LinearLayout>
-
-                        <!-- C - Color Usuario -->
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:orientation="vertical"
-                            android:layout_marginBottom="12dp">
-
-                            <LinearLayout
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:orientation="horizontal"
-                                android:gravity="center_vertical">
-
-                                <TextView
-                                    android:layout_width="0dp"
-                                    android:layout_height="wrap_content"
-                                    android:layout_weight="1"
-                                    android:text="C - Color:"
-                                    android:textStyle="bold" />
-
-                                <ImageButton
-                                    android:id="@+id/colorInfoButton"
-                                    android:layout_width="24dp"
-                                    android:layout_height="24dp"
-                                    android:layout_marginEnd="8dp"
-                                    android:background="?attr/selectableItemBackgroundBorderless"
-                                    android:src="@drawable/ic_info"
-                                    android:contentDescription="Información sobre color"
-                                    android:scaleType="centerInside" />
-
-                                <TextView
-                                    android:id="@+id/userColorValue"
-                                    android:layout_width="50dp"
-                                    android:layout_height="wrap_content"
-                                    android:text="0.0/6"
-                                    android:textAlignment="center"
-                                    android:textSize="12sp" />
-
-                            </LinearLayout>
-
-                            <com.google.android.material.slider.Slider
-                                android:id="@+id/userColorSlider"
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:valueFrom="0.0"
-                                android:valueTo="6.0"
-                                android:stepSize="0.1"
-                                android:value="0.0"
-                                app:thumbColor="?attr/colorSecondary"
-                                app:trackColorActive="?attr/colorSecondary"
-                                app:trackColorInactive="?attr/colorSurfaceVariant" />
-
-                        </LinearLayout>
-
-                        <!-- D - Diámetro Usuario -->
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:orientation="vertical"
-                            android:layout_marginBottom="12dp">
-
-                            <LinearLayout
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:orientation="horizontal"
-                                android:gravity="center_vertical">
-
-                                <TextView
-                                    android:layout_width="0dp"
-                                    android:layout_height="wrap_content"
-                                    android:layout_weight="1"
-                                    android:text="D - Diámetro:"
-                                    android:textStyle="bold" />
-
-                                <ImageButton
-                                    android:id="@+id/diameterInfoButton"
-                                    android:layout_width="24dp"
-                                    android:layout_height="24dp"
-                                    android:layout_marginEnd="8dp"
-                                    android:background="?attr/selectableItemBackgroundBorderless"
-                                    android:src="@drawable/ic_info"
-                                    android:contentDescription="Información sobre diámetro"
-                                    android:scaleType="centerInside" />
-
-                                <TextView
-                                    android:id="@+id/userDiameterValue"
-                                    android:layout_width="50dp"
-                                    android:layout_height="wrap_content"
-                                    android:text="0.0/5"
-                                    android:textAlignment="center"
-                                    android:textSize="12sp" />
-
-                            </LinearLayout>
-
-                            <com.google.android.material.slider.Slider
-                                android:id="@+id/userDiameterSlider"
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:valueFrom="0.0"
-                                android:valueTo="5.0"
-                                android:stepSize="0.1"
-                                android:value="0.0"
-                                app:thumbColor="?attr/colorSecondary"
-                                app:trackColorActive="?attr/colorSecondary"
-                                app:trackColorInactive="?attr/colorSurfaceVariant" />
-
-                        </LinearLayout>
-
-                        <!-- E - Evolución Usuario -->
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:orientation="vertical"
-                            android:layout_marginBottom="16dp">
-
-                            <LinearLayout
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:orientation="horizontal"
-                                android:gravity="center_vertical">
-
-                                <TextView
-                                    android:layout_width="0dp"
-                                    android:layout_height="wrap_content"
-                                    android:layout_weight="1"
-                                    android:text="E - Evolución:"
-                                    android:textStyle="bold" />
-
-                                <ImageButton
-                                    android:id="@+id/evolutionInfoButton"
-                                    android:layout_width="24dp"
-                                    android:layout_height="24dp"
-                                    android:layout_marginEnd="8dp"
-                                    android:background="?attr/selectableItemBackgroundBorderless"
-                                    android:src="@drawable/ic_info"
-                                    android:contentDescription="Información sobre evolución"
-                                    android:scaleType="centerInside" />
-
-                                <TextView
-                                    android:id="@+id/userEvolutionValue"
-                                    android:layout_width="50dp"
-                                    android:layout_height="wrap_content"
-                                    android:text="0.0/3"
-                                    android:textAlignment="center"
-                                    android:textSize="12sp" />
-
-                            </LinearLayout>
-
-                            <com.google.android.material.slider.Slider
-                                android:id="@+id/userEvolutionSlider"
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:valueFrom="0.0"
-                                android:valueTo="3.0"
-                                android:stepSize="0.1"
-                                android:value="0.0"
-                                app:thumbColor="?attr/colorSecondary"
-                                app:trackColorActive="?attr/colorSecondary"
-                                app:trackColorInactive="?attr/colorSurfaceVariant" />
-
-                        </LinearLayout>
-
-                        <View
-                            android:layout_width="match_parent"
-                            android:layout_height="1dp"
-                            android:layout_marginVertical="8dp"
-                            android:background="?attr/colorOutline" />
-
-                        <!-- Comparación de resultados -->
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
                             android:orientation="vertical">
 
                             <TextView
+                                android:id="@+id/adviceTitle"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:text="Comparación de Resultados"
-                                android:textStyle="bold"
-                                android:textSize="16sp"
-                                android:layout_marginBottom="8dp" />
-
-                            <LinearLayout
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:orientation="horizontal">
-
-                                <LinearLayout
-                                    android:layout_width="0dp"
-                                    android:layout_height="wrap_content"
-                                    android:layout_weight="1"
-                                    android:orientation="vertical"
-                                    android:padding="8dp"
-                                    android:background="?attr/colorSurfaceVariant">
-
-                                    <TextView
-                                        android:layout_width="match_parent"
-                                        android:layout_height="wrap_content"
-                                        android:text="@string/user_abcde_ai_label"
-                                        android:textStyle="bold"
-                                        android:textAlignment="center"
-                                        android:textSize="14sp" />
-
-                                    <TextView
-                                        android:id="@+id/aiTotalScore"
-                                        android:layout_width="match_parent"
-                                        android:layout_height="wrap_content"
-                                        android:text="--"
-                                        android:textAlignment="center"
-                                        android:textSize="18sp"
-                                        android:textStyle="bold"
-                                        android:textColor="?attr/colorPrimary" />
-
-                                </LinearLayout>
-
-                                <View
-                                    android:layout_width="2dp"
-                                    android:layout_height="match_parent"
-                                    android:background="?attr/colorOutline" />
-
-                                <LinearLayout
-                                    android:layout_width="0dp"
-                                    android:layout_height="wrap_content"
-                                    android:layout_weight="1"
-                                    android:orientation="vertical"
-                                    android:padding="8dp"
-                                    android:background="?attr/colorSecondaryContainer">
-
-                                    <TextView
-                                        android:layout_width="match_parent"
-                                        android:layout_height="wrap_content"
-                                        android:text="@string/user_abcde_user_label"
-                                        android:textStyle="bold"
-                                        android:textAlignment="center"
-                                        android:textSize="14sp" />
-
-                                    <TextView
-                                        android:id="@+id/userTotalScore"
-                                        android:layout_width="match_parent"
-                                        android:layout_height="wrap_content"
-                                        android:text="0.0"
-                                        android:textAlignment="center"
-                                        android:textSize="18sp"
-                                        android:textStyle="bold"
-                                        android:textColor="?attr/colorSecondary" />
-
-                                </LinearLayout>
-
-                            </LinearLayout>
+                                android:textAppearance="?attr/textAppearanceTitleMedium" />
 
                             <TextView
-                                android:id="@+id/comparisonText"
+                                android:id="@+id/adviceDetail"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:layout_marginTop="8dp"
-                                android:text="Ajusta los valores para comparar con el análisis de la IA"
-                                android:textSize="12sp"
-                                android:textColor="?attr/colorOnSurfaceVariant"
-                                android:textAlignment="center" />
-
+                                android:layout_marginTop="4dp"
+                                android:textAppearance="?attr/textAppearanceBodyMedium" />
                         </LinearLayout>
-
                     </LinearLayout>
 
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/repeatPhotoButton"
+                        style="@style/Widget.SkinCare_TFM.Button.Secondary"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:text="@string/result_repeat_photo"
+                        android:visibility="gone" />
                 </LinearLayout>
+            </LinearLayout>
 
-            </com.google.android.material.card.MaterialCardView>
-
-            <!-- Explicaciones detalladas -->
-            <com.google.android.material.card.MaterialCardView
+            <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="16dp"
-                style="@style/Widget.SkinCare_TFM.Card">
+                android:layout_marginTop="16dp"
+                android:text="@string/result_do_not_wait"
+                android:textAppearance="?attr/textAppearanceBodyMedium"
+                android:textColor="?attr/colorOnSurface" />
 
-                <LinearLayout
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/disclaimerInfoButton"
+                style="@style/Widget.Material3.Button.TextButton.Icon"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="-12dp"
+                android:gravity="start|center_vertical"
+                android:minHeight="48dp"
+                android:text="@string/map_disclaimer"
+                android:textColor="?attr/colorOnSurfaceVariant"
+                app:icon="@drawable/ic_map_info"
+                app:iconTint="?attr/colorOnSurfaceVariant" />
+
+            <!-- Las cifras, plegadas: son experimentales y no responden a la pregunta principal -->
+            <com.google.android.material.divider.MaterialDivider
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/detailsToggle"
+                style="@style/ResultSectionToggle"
+                android:text="@string/result_details_title" />
+
+            <LinearLayout
+                android:id="@+id/detailsContainer"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingBottom="8dp"
+                android:visibility="gone">
+
+                <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:padding="16dp">
+                    android:layout_marginBottom="8dp"
+                    android:text="@string/result_details_intro"
+                    android:textAppearance="?attr/textAppearanceBodyMedium"
+                    android:textColor="?attr/colorOnSurfaceVariant" />
 
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="Análisis Detallado"
-                        android:textSize="18sp"
-                        android:textStyle="bold"
-                        android:layout_marginBottom="12dp" />
+                <LinearLayout
+                    android:id="@+id/detailRows"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
 
-                    <androidx.recyclerview.widget.RecyclerView
-                        android:id="@+id/explanationsRecyclerView"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:nestedScrollingEnabled="false" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/infoButton"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="-12dp"
+                    android:minHeight="48dp"
+                    android:text="@string/result_criteria_info" />
+            </LinearLayout>
 
-                </LinearLayout>
-
-            </com.google.android.material.card.MaterialCardView>
+            <com.google.android.material.divider.MaterialDivider
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="24dp" />
 
             <!-- Parte del cuerpo -->
             <LinearLayout
@@ -1000,9 +437,6 @@
 
             </LinearLayout>
 
-            <include android:id="@+id/capture_context" layout="@layout/capture_context_fields"
-                android:layout_width="match_parent" android:layout_height="wrap_content" />
-
             <!-- Campos de entrada -->
             <com.google.android.material.textfield.TextInputLayout
                 android:id="@+id/titleInputLayout"
@@ -1036,56 +470,411 @@
 
             </com.google.android.material.textfield.TextInputLayout>
 
-            <!-- Disclaimer médico -->
-            <com.google.android.material.card.MaterialCardView
+            <include android:id="@+id/capture_context" layout="@layout/capture_context_fields"
+                android:layout_width="match_parent" android:layout_height="wrap_content" />
+
+            <!-- Valoración propia, opcional -->
+            <com.google.android.material.divider.MaterialDivider
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="16dp"
-                android:layout_marginTop="8dp"
-                style="@style/Widget.SkinCare_TFM.Card"
-                app:cardBackgroundColor="?attr/colorErrorContainer"
-                app:strokeColor="?attr/colorError"
-                app:strokeWidth="1dp">
+                android:layout_marginTop="16dp" />
 
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/toggleUserInputButton"
+                style="@style/ResultSectionToggle"
+                android:text="@string/user_abcde_title" />
+
+            <LinearLayout
+                android:id="@+id/userInputContainer"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/user_abcde_description"
+                    android:textSize="14sp"
+                    android:textColor="?attr/colorOnSurfaceVariant"
+                    android:layout_marginBottom="8dp" />
+
+                <!-- A - Asimetría Usuario -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:padding="16dp">
+                    android:layout_marginBottom="12dp">
 
-                    <TextView
+                    <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="@string/medical_disclaimer_title"
-                        android:textSize="16sp"
-                        android:textStyle="bold"
-                        android:textColor="?attr/colorOnErrorContainer"
-                        android:layout_marginBottom="8dp"
-                        android:drawablePadding="8dp" />
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical">
 
-                    <TextView
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="A - Asimetría:"
+                            android:textStyle="bold" />
+
+                        <ImageButton
+                            android:id="@+id/asymmetryInfoButton"
+                            android:layout_width="24dp"
+                            android:layout_height="24dp"
+                            android:layout_marginEnd="8dp"
+                            android:background="?attr/selectableItemBackgroundBorderless"
+                            android:src="@drawable/ic_info"
+                            android:contentDescription="Información sobre asimetría"
+                            android:scaleType="centerInside" />
+
+                        <TextView
+                            android:id="@+id/userAsymmetryValue"
+                            android:layout_width="50dp"
+                            android:layout_height="wrap_content"
+                            android:text="0.0/2"
+                            android:textAlignment="center"
+                            android:textSize="12sp" />
+
+                    </LinearLayout>
+
+                    <com.google.android.material.slider.Slider
+                        android:id="@+id/userAsymmetrySlider"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="@string/medical_disclaimer_short"
-                        android:textSize="14sp"
-                        android:textColor="?attr/colorOnErrorContainer"
-                        android:lineSpacingExtra="2dp"
-                        android:layout_marginBottom="12dp" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/disclaimerInfoButton"
-                        android:layout_width="wrap_content"
-                        android:layout_height="36dp"
-                        android:layout_gravity="end"
-                        android:text="@string/medical_disclaimer_button_more_info"
-                        android:textSize="12sp"
-                        style="@style/Widget.MaterialComponents.Button.TextButton"
-                        app:strokeColor="?attr/colorOnErrorContainer"
-                        app:strokeWidth="1dp" />
+                        android:valueFrom="0.0"
+                        android:valueTo="2.0"
+                        android:stepSize="0.1"
+                        android:value="0.0"
+                        app:thumbColor="?attr/colorSecondary"
+                        app:trackColorActive="?attr/colorSecondary"
+                        app:trackColorInactive="?attr/colorSurfaceVariant" />
 
                 </LinearLayout>
 
-            </com.google.android.material.card.MaterialCardView>
+                <!-- B - Bordes Usuario -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:layout_marginBottom="12dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical">
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="B - Bordes:"
+                            android:textStyle="bold" />
+
+                        <ImageButton
+                            android:id="@+id/borderInfoButton"
+                            android:layout_width="24dp"
+                            android:layout_height="24dp"
+                            android:layout_marginEnd="8dp"
+                            android:background="?attr/selectableItemBackgroundBorderless"
+                            android:src="@drawable/ic_info"
+                            android:contentDescription="Información sobre bordes"
+                            android:scaleType="centerInside" />
+
+                        <TextView
+                            android:id="@+id/userBorderValue"
+                            android:layout_width="50dp"
+                            android:layout_height="wrap_content"
+                            android:text="0.0/8"
+                            android:textAlignment="center"
+                            android:textSize="12sp" />
+
+                    </LinearLayout>
+
+                    <com.google.android.material.slider.Slider
+                        android:id="@+id/userBorderSlider"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:valueFrom="0.0"
+                        android:valueTo="8.0"
+                        android:stepSize="0.1"
+                        android:value="0.0"
+                        app:thumbColor="?attr/colorSecondary"
+                        app:trackColorActive="?attr/colorSecondary"
+                        app:trackColorInactive="?attr/colorSurfaceVariant" />
+
+                </LinearLayout>
+
+                <!-- C - Color Usuario -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:layout_marginBottom="12dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical">
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="C - Color:"
+                            android:textStyle="bold" />
+
+                        <ImageButton
+                            android:id="@+id/colorInfoButton"
+                            android:layout_width="24dp"
+                            android:layout_height="24dp"
+                            android:layout_marginEnd="8dp"
+                            android:background="?attr/selectableItemBackgroundBorderless"
+                            android:src="@drawable/ic_info"
+                            android:contentDescription="Información sobre color"
+                            android:scaleType="centerInside" />
+
+                        <TextView
+                            android:id="@+id/userColorValue"
+                            android:layout_width="50dp"
+                            android:layout_height="wrap_content"
+                            android:text="0.0/6"
+                            android:textAlignment="center"
+                            android:textSize="12sp" />
+
+                    </LinearLayout>
+
+                    <com.google.android.material.slider.Slider
+                        android:id="@+id/userColorSlider"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:valueFrom="0.0"
+                        android:valueTo="6.0"
+                        android:stepSize="0.1"
+                        android:value="0.0"
+                        app:thumbColor="?attr/colorSecondary"
+                        app:trackColorActive="?attr/colorSecondary"
+                        app:trackColorInactive="?attr/colorSurfaceVariant" />
+
+                </LinearLayout>
+
+                <!-- D - Diámetro Usuario -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:layout_marginBottom="12dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical">
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="D - Diámetro:"
+                            android:textStyle="bold" />
+
+                        <ImageButton
+                            android:id="@+id/diameterInfoButton"
+                            android:layout_width="24dp"
+                            android:layout_height="24dp"
+                            android:layout_marginEnd="8dp"
+                            android:background="?attr/selectableItemBackgroundBorderless"
+                            android:src="@drawable/ic_info"
+                            android:contentDescription="Información sobre diámetro"
+                            android:scaleType="centerInside" />
+
+                        <TextView
+                            android:id="@+id/userDiameterValue"
+                            android:layout_width="50dp"
+                            android:layout_height="wrap_content"
+                            android:text="0.0/5"
+                            android:textAlignment="center"
+                            android:textSize="12sp" />
+
+                    </LinearLayout>
+
+                    <com.google.android.material.slider.Slider
+                        android:id="@+id/userDiameterSlider"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:valueFrom="0.0"
+                        android:valueTo="5.0"
+                        android:stepSize="0.1"
+                        android:value="0.0"
+                        app:thumbColor="?attr/colorSecondary"
+                        app:trackColorActive="?attr/colorSecondary"
+                        app:trackColorInactive="?attr/colorSurfaceVariant" />
+
+                </LinearLayout>
+
+                <!-- E - Evolución Usuario -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:layout_marginBottom="16dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical">
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="E - Evolución:"
+                            android:textStyle="bold" />
+
+                        <ImageButton
+                            android:id="@+id/evolutionInfoButton"
+                            android:layout_width="24dp"
+                            android:layout_height="24dp"
+                            android:layout_marginEnd="8dp"
+                            android:background="?attr/selectableItemBackgroundBorderless"
+                            android:src="@drawable/ic_info"
+                            android:contentDescription="Información sobre evolución"
+                            android:scaleType="centerInside" />
+
+                        <TextView
+                            android:id="@+id/userEvolutionValue"
+                            android:layout_width="50dp"
+                            android:layout_height="wrap_content"
+                            android:text="0.0/3"
+                            android:textAlignment="center"
+                            android:textSize="12sp" />
+
+                    </LinearLayout>
+
+                    <com.google.android.material.slider.Slider
+                        android:id="@+id/userEvolutionSlider"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:valueFrom="0.0"
+                        android:valueTo="3.0"
+                        android:stepSize="0.1"
+                        android:value="0.0"
+                        app:thumbColor="?attr/colorSecondary"
+                        app:trackColorActive="?attr/colorSecondary"
+                        app:trackColorInactive="?attr/colorSurfaceVariant" />
+
+                </LinearLayout>
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:layout_marginVertical="8dp"
+                    android:background="?attr/colorOutline" />
+
+                <!-- Comparación de resultados -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/user_abcde_comparison_title"
+                        android:textStyle="bold"
+                        android:textSize="16sp"
+                        android:layout_marginBottom="8dp" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal">
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical"
+                            android:padding="8dp"
+                            android:background="?attr/colorSurfaceVariant">
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:text="@string/user_abcde_ai_label"
+                                android:textStyle="bold"
+                                android:textAlignment="center"
+                                android:textSize="14sp" />
+
+                            <TextView
+                                android:id="@+id/aiTotalScore"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:text="--"
+                                android:textAlignment="center"
+                                android:textSize="18sp"
+                                android:textStyle="bold"
+                                android:textColor="?attr/colorPrimary" />
+
+                        </LinearLayout>
+
+                        <View
+                            android:layout_width="2dp"
+                            android:layout_height="match_parent"
+                            android:background="?attr/colorOutline" />
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical"
+                            android:padding="8dp"
+                            android:background="?attr/colorSecondaryContainer">
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:text="@string/user_abcde_user_label"
+                                android:textStyle="bold"
+                                android:textAlignment="center"
+                                android:textSize="14sp" />
+
+                            <TextView
+                                android:id="@+id/userTotalScore"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:text="0.0"
+                                android:textAlignment="center"
+                                android:textSize="18sp"
+                                android:textStyle="bold"
+                                android:textColor="?attr/colorSecondary" />
+
+                        </LinearLayout>
+
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/comparisonText"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="Ajusta los valores para comparar con el análisis de la IA"
+                        android:textSize="12sp"
+                        android:textColor="?attr/colorOnSurfaceVariant"
+                        android:textAlignment="center" />
+
+                </LinearLayout>
+
+            </LinearLayout>
+
+            <com.google.android.material.divider.MaterialDivider
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="16dp" />
 
             <!-- Botones de guardado -->
             <LinearLayout

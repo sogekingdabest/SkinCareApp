@@ -112,6 +112,24 @@
         <item name="android:textSize">14sp</item>
     </style>
 
+    <!-- Cabecera de una sección plegable del resultado -->
+    <style name="ResultSectionToggle" parent="Widget.Material3.Button.TextButton.Icon">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">56dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:paddingStart">0dp</item>
+        <item name="android:paddingEnd">0dp</item>
+        <item name="android:gravity">start|center_vertical</item>
+        <item name="android:textAppearance">?attr/textAppearanceTitleMedium</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+        <item name="icon">@drawable/ic_result_expand</item>
+        <item name="iconGravity">end</item>
+        <item name="iconTint">?attr/colorOnSurface</item>
+        <item name="shapeAppearance">?attr/shapeAppearanceCornerSmall</item>
+    </style>
+
     <style name="GuidanceFAB" parent="Widget.Material3.FloatingActionButton.Primary">
         <item name="backgroundTint">@color/guidance_overlay_background</item>
         <item name="tint">@android:color/white</item>

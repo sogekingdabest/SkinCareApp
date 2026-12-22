@@ -341,7 +341,7 @@ class ABCDEAnalyzerOpenCV {
                         overallAsymmetry < 0.1f -> "Lunar altamente simétrico"
                         overallAsymmetry < 0.2f -> "Asimetría leve"
                         overallAsymmetry < 0.3f -> "Asimetría moderada"
-                        else -> "Asimetría significativa (factor de riesgo)"
+                        else -> "Asimetría marcada"
                     }
             rotMatrix.release()
             rotatedMask.release()
@@ -514,15 +514,8 @@ class ABCDEAnalyzerOpenCV {
                 append(
                         "$actualColorCount color${if (actualColorCount != 1) "es" else ""} detectado${if (actualColorCount != 1) "s" else ""}. "
                 )
-                when (actualColorCount) {
-                    1 -> append("Lunar monocromático - Bajo riesgo. ")
-                    2 -> append("Dos tonos presentes - Normal. ")
-                    3 -> append("Tres colores - Vigilar evolución. ")
-                    4 -> append("Cuatro colores - Evaluar con especialista. ")
-                    else -> append("Múltiples colores - Alto riesgo cromático. ")
-                }
-                if (hasBlueWhite) append("⚠️ Velo azul-blanquecino detectado. ")
-                if (hasRedBlue) append("⚠️ Combinación rojo-azul presente. ")
+                if (hasBlueWhite) append("Velo azul-blanquecino detectado. ")
+                if (hasRedBlue) append("Combinación rojo-azul presente. ")
                 if (colorDiversity > 0.6f) append("Alta variabilidad cromática. ")
             }
 

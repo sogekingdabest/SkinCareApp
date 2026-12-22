@@ -195,6 +195,21 @@ class MelanomaAIDetectorTest {
     }
 
     @Test
+    fun `la recomendacion guardada es la misma que se muestra`() {
+        val result = detector.combineResults(
+            0.1f, MelanomaAIDetector.RiskLevel.VERY_LOW, 0.9f,
+            abcdeResult(totalScore = 1f, evolution = measured(shape = 0.6, colour = 0.7))
+        )
+        // Un cambio claro pide cita aunque la puntuación de esta foto sea la más baja.
+        assertEquals(MelanomaAIDetector.RiskLevel.VERY_LOW, result.combinedRiskLevel)
+        assertEquals(
+            Advice.of(result.abcdeResult.evolution, result.combinedRiskLevel, result.urgencyLevel).text,
+            result.recommendation
+        )
+        assertTrue(result.recommendation, result.recommendation.startsWith("Pide cita con un dermatólogo."))
+    }
+
+    @Test
     fun `una evolucion no comparable se explica sin puntuar ni alterar el resultado`() {
         val abstained = EvolutionAssessment.Abstained(
             ObservationComparability.NotComparable(
