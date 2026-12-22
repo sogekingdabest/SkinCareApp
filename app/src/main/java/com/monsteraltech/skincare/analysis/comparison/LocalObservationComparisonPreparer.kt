@@ -8,6 +8,7 @@ import com.monsteraltech.skincare.body.mole.domain.model.ObservationImageMetrics
 import com.monsteraltech.skincare.body.mole.domain.usecase.EvaluateLesionRegistrationUseCase
 import com.monsteraltech.skincare.body.mole.domain.usecase.EvaluateObservationComparabilityUseCase
 import com.monsteraltech.skincare.camera.guidance.ImageQualityAnalyzer
+import com.monsteraltech.skincare.utils.OpenCvLibrary
 import kotlinx.coroutines.CancellationException
 import org.opencv.android.Utils
 import org.opencv.core.Mat
@@ -25,7 +26,8 @@ class LocalObservationComparisonPreparer @Inject constructor(
     private val imageDecoder: LocalObservationImageDecoder,
     private val evaluator: EvaluateObservationComparabilityUseCase,
     private val registrationEngine: LesionPairRegistrationEngine,
-    private val evaluateRegistration: EvaluateLesionRegistrationUseCase
+    private val evaluateRegistration: EvaluateLesionRegistrationUseCase,
+    private val openCv: OpenCvLibrary
 ) : ObservationComparisonPreparer {
 
     override suspend fun prepare(
@@ -41,6 +43,7 @@ class LocalObservationComparisonPreparer @Inject constructor(
         } ?: return unreadable(baseline, "La referencia no contiene una imagen válida")
 
         return try {
+            openCv.requireLoaded()
             val baselineMetrics = analyze(baselineBitmap)
             val currentMetrics = analyze(currentBitmap)
             when (
@@ -61,6 +64,9 @@ class LocalObservationComparisonPreparer @Inject constructor(
             }
         } catch (cancellation: CancellationException) {
             throw cancellation
+        } catch (error: LinkageError) {
+            // Sin OpenCV no hay comparación, pero el análisis sigue y avisa del motor que falta.
+            notComparable(baseline, ObservationComparability.Reason.CHANGE_MEASUREMENT_FAILED, error.message)
         } catch (error: Exception) {
             unreadable(baseline, error.message)
         } finally {

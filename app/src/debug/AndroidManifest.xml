@@ -3,6 +3,7 @@
     <application>
         <activity android:name=".testing.LifecycleTestActivity" android:exported="false" />
         <activity android:name=".testing.ProcessRestorationLaunchActivity" android:exported="true" />
+        <service android:name=".testing.ColdOpenCvService" android:exported="false" android:process=":cold_opencv" />
     </application>
     <instrumentation
         android:name=".testing.ProcessRestorationProbe"

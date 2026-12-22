@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Matrix
 import android.util.Log
 import androidx.camera.core.ImageProxy
+import com.monsteraltech.skincare.utils.OpenCvLibrary
 import java.io.Closeable
 import javax.inject.Inject
 import org.opencv.core.Core
@@ -25,8 +26,11 @@ interface CameraFrameDecoder {
     fun decode(image: ImageProxy, includeColor: Boolean): DecodedCameraFrame
 }
 
-class OpenCvCameraFrameDecoder @Inject constructor() : CameraFrameDecoder {
+class OpenCvCameraFrameDecoder @Inject constructor(
+    private val openCv: OpenCvLibrary
+) : CameraFrameDecoder {
     override fun decode(image: ImageProxy, includeColor: Boolean): DecodedCameraFrame {
+        openCv.requireLoaded()
         var color: Bitmap? = null
         var grayscale: Mat? = null
         try {

@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import com.monsteraltech.skincare.body.mole.domain.model.LesionChangeMeasurements
 import com.monsteraltech.skincare.body.mole.domain.model.LesionRegistrationMetrics
 import com.monsteraltech.skincare.di.DefaultDispatcher
+import com.monsteraltech.skincare.utils.OpenCvLibrary
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
@@ -35,13 +36,15 @@ import javax.inject.Inject
  * la diferencia de distancia de la cámara entre capturas.
  */
 class OpenCvLesionPairRegistrationEngine @Inject constructor(
-    @DefaultDispatcher private val dispatcher: CoroutineDispatcher
+    @DefaultDispatcher private val dispatcher: CoroutineDispatcher,
+    private val openCv: OpenCvLibrary
 ) : LesionPairRegistrationEngine {
 
     override suspend fun register(
         baselineBitmap: Bitmap,
         currentBitmap: Bitmap
     ): LesionPairRegistrationResult = withContext(dispatcher) {
+        openCv.requireLoaded()
         val baselineImage = toProcessingImage(baselineBitmap)
         val currentImage = toProcessingImage(currentBitmap)
         var baselineSegmentation: Segmentation? = null
