@@ -1,7 +1,11 @@
 package com.monsteraltech.skincare.camera
 
+import android.content.res.Configuration
+import android.graphics.Color
 import android.view.ContextThemeWrapper
 import android.view.View
+import android.widget.TextView
+import androidx.core.graphics.ColorUtils
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.monsteraltech.skincare.R
@@ -29,6 +33,17 @@ class ZoomControlsViewTest {
         view.assertDisabled(level = 3f, max = 5f, expected = emptySet())
         view.assertDisabled(level = 1f, max = 5f, expected = setOf("out"))
         view.assertDisabled(level = 5f, max = 5f, expected = setOf("in"))
+    }
+
+    @Test fun levelTextIsReadableOnTheDarkBarInBothThemes() = instrumentation.runOnMainSync {
+        listOf(Configuration.UI_MODE_NIGHT_NO, Configuration.UI_MODE_NIGHT_YES).forEach { night ->
+            val configuration = Configuration().apply { uiMode = night }
+            val context = instrumentation.targetContext.createConfigurationContext(configuration)
+            val view = ZoomControlsView(ContextThemeWrapper(context, R.style.Theme_SkinCare_TFM))
+            val text = view.findViewById<TextView>(R.id.zoom_level_text)
+            val contrast = ColorUtils.calculateContrast(text.currentTextColor, Color.BLACK)
+            assertTrue("night=$night contrast=$contrast", contrast >= 4.5)
+        }
     }
 
     private fun ZoomControlsView.assertDisabled(level: Float, max: Float, expected: Set<String>) {
