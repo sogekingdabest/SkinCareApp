@@ -42,14 +42,14 @@
         android:contentDescription="Aumentar zoom"
         android:layout_marginStart="8dp" />
 
-    <!-- Texto del nivel de zoom -->
+    <!-- Texto del nivel de zoom. Blanco como los iconos: la barra es oscura también en el tema claro -->
     <TextView
         android:id="@+id/zoom_level_text"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginStart="12dp"
         android:text="1.0x"
-        android:textColor="?attr/colorOnSurface"
+        android:textColor="@android:color/white"
         android:textSize="14sp"
         android:textStyle="bold"
         android:minWidth="40dp"
