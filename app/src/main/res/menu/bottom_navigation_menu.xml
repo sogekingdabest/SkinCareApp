@@ -2,16 +2,16 @@
 <menu xmlns:android="http://schemas.android.com/apk/res/android">
     <item
         android:id="@+id/navigation_my_body"
-        android:icon="@drawable/ic_body"
-        android:title="Mi cuerpo" />
+        android:icon="@drawable/ic_nav_body"
+        android:title="@string/nav_body" />
 
     <item
         android:id="@+id/camera_capture_button"
-        android:icon="@drawable/ic_camera"
-        android:title="Camera" />
+        android:icon="@drawable/ic_nav_camera"
+        android:title="@string/nav_camera" />
 
     <item
         android:id="@+id/navigation_account"
-        android:icon="@drawable/ic_settings"
-        android:title="Cuenta" />
+        android:icon="@drawable/ic_nav_account"
+        android:title="@string/nav_account" />
 </menu>

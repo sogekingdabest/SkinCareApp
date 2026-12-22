@@ -51,7 +51,7 @@ class AccountFragment : Fragment() {
         savedInstanceState: Bundle?
     ): View {
         _binding = FragmentAccountBinding.inflate(inflater, container, false)
-        // La barra de navegación de MainActivity flota sobre la pestaña: el contenedor la pasa
+        // La barra de navegación de MainActivity tapa el final de la pestaña: el contenedor la pasa
         // como inset inferior y el final de la cuenta queda por encima de ella.
         binding.root.scrollAboveSystemBars(belowStatusBar = true)
         return binding.root

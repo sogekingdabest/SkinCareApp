@@ -6,7 +6,7 @@ import com.monsteraltech.skincare.R
 import com.monsteraltech.skincare.body.domain.BodyRegionId
 import java.util.Locale
 
-/** Names and mask pixels belong to presentation; neither is a persisted identifier. */
+/** Names and legacy colors belong to presentation; neither is a persisted identifier. */
 object BodyRegions {
     data class Item(val id: BodyRegionId, @StringRes val nameRes: Int, val maskColor: Int) {
         val legacyColor: String get() = String.format(Locale.ROOT, "#%08X", maskColor)
@@ -19,7 +19,6 @@ object BodyRegions {
         Item(BodyRegionId.RIGHT_LEG, R.string.body_region_right_leg, 0xFF3F48CC.toInt()),
         Item(BodyRegionId.LEFT_LEG, R.string.body_region_left_leg, 0xFFED00FF.toInt())
     )
-    fun fromMaskColor(color: Int): BodyRegionId? = selectable.firstOrNull { it.maskColor == color }?.id
     fun item(id: BodyRegionId?): Item? = selectable.firstOrNull { it.id == id }
     fun label(context: Context, id: BodyRegionId?, legacyLabel: String = ""): String = item(id)?.let {
         context.getString(it.nameRes)

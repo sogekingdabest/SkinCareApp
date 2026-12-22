@@ -118,16 +118,6 @@ class BodyRegionPersistenceTest {
             .putExtra(BodyRegionContract.EXTRA_REGION_ID, "invalid")))
     }
 
-    @Test fun everyCurrentMaskRegionMapsToItsStableId() {
-        val bitmap = BitmapFactory.decodeResource(context.resources, R.drawable.front_body_mask,
-            BitmapFactory.Options().apply { inScaled = false })
-        try {
-            val found = mutableSetOf<BodyRegionId>()
-            for (y in 0 until bitmap.height) for (x in 0 until bitmap.width) BodyRegions.fromMaskColor(bitmap.getPixel(x, y))?.let(found::add)
-            assertEquals(BodyRegions.selectable.map { it.id }.toSet(), found)
-        } finally { bitmap.recycle() }
-    }
-
     private fun insert(db: SupportSQLiteDatabase, table: String, row: Any, legacy: Boolean) {
         val values = JSONObject(Gson().toJson(row))
         if (legacy) values.remove("bodyRegionId")

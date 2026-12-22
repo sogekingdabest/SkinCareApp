@@ -348,6 +348,7 @@ $RECYCLE.BIN/
 /.idea
 /.gradle-user-home/
 /.android-user-home/
+/.kotlin/
 /app/.idea/
 /graphify-out/
 

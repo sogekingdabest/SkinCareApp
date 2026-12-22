@@ -7,24 +7,21 @@
     android:background="?attr/colorSurface"
     tools:context=".MainActivity">
 
-    <!-- Contenedor principal para los fragments. Llega al borde inferior: la barra flota
-         encima y MainActivity pasa lo que tapa como inset a cada pestaña. -->
+    <!-- Contenedor principal para los fragments. Llega al borde inferior y MainActivity pasa
+         lo que tapa la barra como inset a cada pestaña. -->
     <FrameLayout
         android:id="@+id/fragment_container"
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
 
-    <!-- Barra de navegación inferior con Material Design 3 -->
+    <!-- Barra de navegación inferior, acoplada al borde -->
     <com.google.android.material.bottomnavigation.BottomNavigationView
         android:id="@+id/navigation"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom"
-        android:layout_marginStart="16dp"
-        android:layout_marginEnd="16dp"
-        android:layout_marginBottom="16dp"
         android:background="@drawable/bottom_navigation_background"
-        android:elevation="8dp"
+        app:elevation="0dp"
         app:itemIconTint="@color/bottom_navigation_item_color"
         app:itemTextColor="@color/bottom_navigation_item_color"
         app:labelVisibilityMode="labeled"
