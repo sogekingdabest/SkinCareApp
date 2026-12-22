@@ -3,6 +3,7 @@ package com.monsteraltech.skincare.camera
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import com.monsteraltech.skincare.body.domain.BodyRegionId
+import com.monsteraltech.skincare.body.domain.BodySide
 import com.monsteraltech.skincare.data.identity.ActiveProfile
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -32,7 +33,9 @@ class CameraCaptureViewModel @Inject constructor(
         }
     }
 
-    fun prepare(front: Boolean, region: BodyRegionId?, moleId: String?): CaptureDraftStore.Draft {
+    fun prepare(
+        front: Boolean, region: BodyRegionId?, moleId: String?, side: BodySide = BodySide.UNSPECIFIED
+    ): CaptureDraftStore.Draft {
         check(!_isCapturing.value && _preview.value == null)
         val draft = drafts.create()
         saved["captureOwner"] = profile.requireOwnerId()
@@ -40,6 +43,7 @@ class CameraCaptureViewModel @Inject constructor(
         saved["captureFront"] = front
         saved["captureRegion"] = region?.value
         saved["captureMole"] = moleId
+        saved["captureSide"] = side.value
         _isCapturing.value = true
         return draft
     }
@@ -67,5 +71,6 @@ class CameraCaptureViewModel @Inject constructor(
     }
 
     private fun arguments(id: String) = CaptureArgs(id, saved["captureFront"] ?: false,
-        BodyRegionId.fromValue(saved["captureRegion"]), saved["captureMole"])
+        BodyRegionId.fromValue(saved["captureRegion"]), saved["captureMole"],
+        BodySide.fromValue(saved["captureSide"]) ?: BodySide.UNSPECIFIED)
 }

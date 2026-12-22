@@ -19,8 +19,10 @@ import com.monsteraltech.skincare.body.map.BodyMapScreen
 import com.monsteraltech.skincare.body.map.BodyMapViewModel
 import com.monsteraltech.skincare.body.map.ZoneActions
 import com.monsteraltech.skincare.body.mole.MoleViewerArgs
+import com.monsteraltech.skincare.body.placement.BodyPlacementActivity
 import com.monsteraltech.skincare.body.presentation.BodyRegionContract
 import com.monsteraltech.skincare.camera.CameraActivity
+import com.monsteraltech.skincare.camera.MoleCaptureContract
 import com.monsteraltech.skincare.utils.MedicalDisclaimerHelper
 import dagger.hilt.android.AndroidEntryPoint
 
@@ -35,8 +37,13 @@ class MyBodyFragment : Fragment() {
             zone = ZoneActions(
                 close = viewModel::closeZone,
                 openMole = { startActivity(MoleViewerArgs(it).toIntent(requireContext())) },
-                addMole = { openForRegion(CameraActivity::class.java, it) },
-                search = { openForRegion(BodyPartActivity::class.java, it) },
+                placeMole = { startActivity(BodyPlacementActivity.intent(requireContext(), it)) },
+                addMole = { region, side ->
+                    startActivity(regionIntent(CameraActivity::class.java, region)
+                        .putExtra(MoleCaptureContract.EXTRA_BODY_SIDE, side.value))
+                },
+                search = { startActivity(regionIntent(BodyPartActivity::class.java, it)) },
+                showSide = viewModel::showSide,
             ),
             retry = viewModel::retry,
             showDisclaimer = { MedicalDisclaimerHelper(requireContext()).showInformationalDisclaimer(requireActivity()) },
@@ -47,7 +54,8 @@ class MyBodyFragment : Fragment() {
             setContent {
                 val state by viewModel.uiState.collectAsStateWithLifecycle()
                 val openZone by viewModel.openZone.collectAsStateWithLifecycle()
-                BodyMapScreen(state, openZone, actions)
+                val side by viewModel.side.collectAsStateWithLifecycle()
+                BodyMapScreen(state, openZone, side, actions)
             }
         }
     }
@@ -57,6 +65,6 @@ class MyBodyFragment : Fragment() {
         viewModel.refresh()
     }
 
-    private fun openForRegion(screen: Class<*>, region: BodyRegionId) =
-        startActivity(Intent(requireContext(), screen).putExtra(BodyRegionContract.EXTRA_REGION_ID, region.value))
+    private fun regionIntent(screen: Class<*>, region: BodyRegionId) =
+        Intent(requireContext(), screen).putExtra(BodyRegionContract.EXTRA_REGION_ID, region.value)
 }

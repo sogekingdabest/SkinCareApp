@@ -361,7 +361,7 @@ class CameraActivity : AppCompatActivity() {
     private fun takePhoto() {
         val imageCapture = imageCapture ?: return
         if (captureViewModel.isCapturing.value || captureViewModel.preview.value != null) return
-        val draft = try { captureViewModel.prepare(currentCameraSelector == CameraSelector.DEFAULT_FRONT_CAMERA, bodyRegionId, targetMoleId) } catch (error: Exception) {
+        val draft = try { captureViewModel.prepare(currentCameraSelector == CameraSelector.DEFAULT_FRONT_CAMERA, bodyRegionId, targetMoleId, CaptureArgs.readSide(intent)) } catch (error: Exception) {
             UIUtils.showErrorToast(this, getString(R.string.ui_error))
             return
         }

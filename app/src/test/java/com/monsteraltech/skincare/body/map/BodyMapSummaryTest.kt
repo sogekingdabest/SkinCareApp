@@ -1,6 +1,8 @@
 package com.monsteraltech.skincare.body.map
 
+import com.monsteraltech.skincare.body.domain.BodyPoint
 import com.monsteraltech.skincare.body.domain.BodyRegionId
+import com.monsteraltech.skincare.body.domain.BodySide
 import com.monsteraltech.skincare.body.mole.domain.model.MoleListEntry
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -53,15 +55,15 @@ class BodyMapSummaryTest {
             mole("chest", 2, BodyRegionId.TORSO), mole("back", 9, BodyRegionId.TORSO),
             mole("arm", 1, BodyRegionId.LEFT_ARM), mole("lost", 20, BodyRegionId.UNKNOWN),
         )
-        val torso = summary.zone(BodyRegionId.TORSO)
+        val torso = summary.zone(BodyRegionId.TORSO, BodySide.FRONT)
         assertEquals(2, torso.count)
         assertEquals(1, torso.dueCount)
         assertEquals("back", torso.mostOverdue?.entry?.id)
-        assertEquals(0, summary.zone(BodyRegionId.RIGHT_ARM).count)
-        assertNull(summary.zone(BodyRegionId.RIGHT_ARM).mostOverdue)
+        assertEquals(0, summary.zone(BodyRegionId.RIGHT_ARM, BodySide.FRONT).count)
+        assertNull(summary.zone(BodyRegionId.RIGHT_ARM, BodySide.FRONT).mostOverdue)
         // Los lunares sin zona no se pierden: cuentan como pendientes y tienen su propio grupo.
         assertEquals(listOf("lost", "back"), summary.due.map { it.entry.id })
-        assertEquals(1, summary.zone(BodyRegionId.UNKNOWN).count)
+        assertEquals(1, summary.zone(BodyRegionId.UNKNOWN, BodySide.BACK).count)
     }
 
     @Test fun `the next review is announced only when nothing is due`() {
@@ -80,6 +82,37 @@ class BodyMapSummaryTest {
         val summary = summary(7, mole("2", 3, title = "muslo"), mole("1", 3, title = "Codo"), mole("3", 3, title = "Codo"))
         assertEquals(listOf("1", "3", "2"), summary.moles.map { it.entry.id })
     }
+
+    @Test fun `each side shows its own moles and also the ones without a side`() {
+        val summary = summary(
+            7,
+            mole("belly", 9).at(BodySide.FRONT, 0.5, 0.4), mole("shoulder blade", 20).at(BodySide.BACK, 0.4, 0.2),
+            mole("spine", 1).at(BodySide.BACK, 0.5, 0.3), mole("somewhere", 8), mole("back side only", 3).copy(bodySide = BodySide.BACK),
+        )
+        val front = summary.zone(BodyRegionId.TORSO, BodySide.FRONT)
+        assertEquals(listOf("belly", "somewhere"), front.moles.map { it.entry.id })
+        assertEquals(3, front.otherSideCount)
+        val back = summary.zone(BodyRegionId.TORSO, BodySide.BACK)
+        assertEquals(listOf("shoulder blade", "somewhere", "back side only", "spine"), back.moles.map { it.entry.id })
+        assertEquals(1, back.otherSideCount)
+        // El pendiente sin lado se ve en las dos vistas: no hay que ir a buscarlo a la otra.
+        assertEquals(1, summary.dueAwayFrom(BodySide.FRONT))
+        assertEquals(1, summary.dueAwayFrom(BodySide.BACK))
+    }
+
+    @Test fun `only moles with an exact point are drawn and the rest stay unplaced in their zone`() {
+        val summary = summary(
+            7,
+            mole("placed", 1).at(BodySide.FRONT, 0.5, 0.4), mole("no point", 5), mole("side only", 9).copy(bodySide = BodySide.BACK),
+            mole("half a point", 4).copy(bodySide = BodySide.FRONT, bodyPointX = 0.5), mole("no zone", 30, BodyRegionId.UNKNOWN),
+        )
+        assertEquals(listOf("placed"), summary.placedOn(BodySide.FRONT).map { it.entry.id })
+        assertTrue(summary.placedOn(BodySide.BACK).isEmpty())
+        assertEquals(BodyPoint(BodySide.FRONT, 0.5, 0.4), summary.placedOn(BodySide.FRONT).single().point)
+        assertEquals(listOf("side only", "no point", "half a point"), summary.unplaced.map { it.entry.id })
+    }
+
+    private fun MoleListEntry.at(side: BodySide, x: Double, y: Double) = copy(bodySide = side, bodyPointX = x, bodyPointY = y)
 
     private fun summary(interval: Int, vararg moles: MoleListEntry) =
         BodyMapSummary.of(moles.toList(), today, madrid, interval)

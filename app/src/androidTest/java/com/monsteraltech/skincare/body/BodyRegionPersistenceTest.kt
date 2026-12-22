@@ -69,7 +69,7 @@ class BodyRegionPersistenceTest {
             }
             helper.close()
             val opened = Room.databaseBuilder(context, SkinCareDatabase::class.java, name)
-                .addMigrations(BodyRegionMigration.FROM_2_TO_3).build().also { migrated = it }
+                .addMigrations(*SkinCareDatabase.MIGRATIONS).build().also { migrated = it }
             expected.forEachIndexed { index, region ->
                 val mole = checkNotNull(opened.moleDao().getMole("fixture", "m$index"))
                 assertEquals(region.value, mole.bodyRegionId)
@@ -120,7 +120,7 @@ class BodyRegionPersistenceTest {
 
     private fun insert(db: SupportSQLiteDatabase, table: String, row: Any, legacy: Boolean) {
         val values = JSONObject(Gson().toJson(row))
-        if (legacy) values.remove("bodyRegionId")
+        if (legacy) listOf("bodyRegionId", "bodySide").forEach(values::remove)
         val keys = values.keys().asSequence().toList()
         db.execSQL("INSERT INTO $table (${keys.joinToString(",")}) VALUES (${keys.joinToString(",") { "?" }})", keys.map { values.get(it) }.toTypedArray())
     }

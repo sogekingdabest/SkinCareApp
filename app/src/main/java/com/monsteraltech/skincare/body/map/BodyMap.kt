@@ -28,6 +28,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -46,12 +47,17 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.monsteraltech.skincare.R
 import com.monsteraltech.skincare.body.domain.BodyRegionId
+import com.monsteraltech.skincare.body.domain.BodySide
 import com.monsteraltech.skincare.body.presentation.BodyRegions
 import kotlin.math.max
 import kotlin.math.min
@@ -96,9 +102,25 @@ private const val LEG_LINE = 563f
 private const val MAX_OVERVIEW_SCALE = 0.95f
 private const val MAX_ZONE_SCALE = 1.7f
 
+/** Radio de las lunas con el cuerpo entero y con una zona abierta. */
+private val MOON = 8.dp
+private val ZONE_MOON = 11.dp
+
+/** Con el cuerpo muy pequeño la luna tampoco pasa de estas unidades, más o menos medio brazo. */
+private const val MAX_MOON_UNITS = 13f
+
+/** Separación mínima entre lunas, en radios: deja sitio a la vecina y al número de un grupo. */
+private const val MOON_SPACING = 2.9f
+
+/** Por debajo de este radio el número de un grupo no se leería. */
+private val MIN_COUNTED_MOON = 7.dp
+
 private class LabelSpec(val region: BodyRegionId, val leftSide: Boolean, val line: Float, val target: Offset)
 
-/** En el orden en que los lee TalkBack; [LabelSpec.target] es el borde del cuerpo al que apunta la guía. */
+/**
+ * En el orden en que los lee TalkBack, con la zona que ocupa cada sitio de frente;
+ * [LabelSpec.target] es el borde del cuerpo al que apunta la guía.
+ */
 private val LABELS = listOf(
     LabelSpec(BodyRegionId.HEAD, true, HEAD_LINE, Offset(116f, HEAD_LINE + 30)),
     LabelSpec(BodyRegionId.TORSO, false, HEAD_LINE, Offset(196f, 168f)),
@@ -109,25 +131,33 @@ private val LABELS = listOf(
 )
 
 /**
- * Cuerpo de frente con la luna de cada zona. Con [labels], cada zona tiene además su botón con
- * nombre y recuento, que es la vía principal para TalkBack; tocar el dibujo es un atajo.
+ * Cuerpo visto desde [side] con la luna de cada lunar en su punto. Los que están sin situar no se
+ * dibujan: se cuentan en su zona. Con [labels], cada zona tiene además su botón con nombre y
+ * recuento, que es la vía principal para TalkBack; tocar el dibujo es un atajo.
  *
+ * @param onMoles lunares de la luna tocada con una zona abierta; [highlighted] son los elegidos.
  * @param bottomInset lo que tapa el panel inferior: el cuerpo se encuadra por encima.
  */
 @Composable
 internal fun BodyMap(
     summary: BodyMapSummary?,
     openZone: BodyRegionId?,
+    side: BodySide,
     onZone: (BodyRegionId) -> Unit,
     labels: Boolean,
     modifier: Modifier = Modifier,
     bottomInset: Dp = 0.dp,
+    highlighted: Set<String> = emptySet(),
+    onMoles: (Set<String>) -> Unit = {},
 ) {
     val colors = LocalBodyMapColors.current
     // La zona sigue resaltada mientras la vista vuelve al cuerpo entero.
-    var highlighted by remember { mutableStateOf(openZone) }
-    if (openZone != null) highlighted = openZone
-    val description = stringResource(R.string.map_figure_description)
+    var lastZone by remember { mutableStateOf(openZone) }
+    if (openZone != null) lastZone = openZone
+    val placed = remember(summary, side) { summary?.placedOn(side).orEmpty() }
+    val figure = stringResource(figureName(side))
+    val description = if (placed.isEmpty()) figure
+    else pluralStringResource(R.plurals.map_figure_moles, placed.size, figure, placed.size)
 
     BoxWithConstraints(modifier) {
         val density = LocalDensity.current
@@ -139,7 +169,7 @@ internal fun BodyMap(
                     BodyFigure.bounds.inflate(8f), Rect(0f, 0f, width, height), MAX_OVERVIEW_SCALE * density.density,
                 )
         }
-        val target = BodyFigure.zone(openZone)?.let {
+        val target = BodyFigure.zone(openZone, side)?.let {
             FigurePlacement.fit(it.view, Rect(0f, 0f, width, height), MAX_ZONE_SCALE * density.density)
         } ?: overview
 
@@ -150,55 +180,69 @@ internal fun BodyMap(
         val top by animateFloatAsState(target.top, glide, label = "arriba")
         val zoomed by animateFloatAsState(if (openZone == null) 0f else 1f, tween(220), label = "zona abierta")
 
+        // Las lunas se agrupan ya para la escala de destino: durante la animación solo se desplazan.
+        val overviewRadius = min(MOON.value * density.density, MAX_MOON_UNITS * overview.scale)
+        val zoneRadius = ZONE_MOON.value * density.density
+        val groups = remember(placed, openZone, target.scale, overviewRadius, zoneRadius) {
+            if (openZone == null) groupMoons(placed, overviewRadius * MOON_SPACING / target.scale)
+            else groupMoons(placed.filter { it.entry.bodyRegionId == openZone }, zoneRadius * MOON_SPACING / target.scale)
+        }
+
         // Las guías de la izquierda salen de donde acaba el nombre, que depende del idioma y la letra.
         val measurer = rememberTextMeasurer()
-        val names = LABELS.associate { it.region to stringResource(regionName(it.region)) }
+        val names = LABELS.associate { it.region to stringResource(regionName(it.region.seenFrom(side), side)) }
         val nameWidths = remember(names, density) {
             val room = Constraints(maxWidth = with(density) { LABEL_WIDTH.roundToPx() })
             names.mapValues { (_, name) -> measurer.measure(name, MapType.zone, constraints = room).getLineRight(0) }
         }
 
-        val currentOnZone by rememberUpdatedState(onZone)
+        val onTap by rememberUpdatedState<(Offset, Float) -> Unit> { tap, reach ->
+            val now = FigurePlacement(scale, left, top)
+            val moon = groups.takeIf { openZone != null }?.minByOrNull { (now.toScreen(it.center) - tap).getDistance() }
+                ?.takeIf { (now.toScreen(it.center) - tap).getDistance() <= reach * 1.5f }
+            if (moon != null) onMoles(moon.moles.mapTo(mutableSetOf()) { it.entry.id })
+            else BodyFigure.zoneAt(now.toFigure(tap), slop = reach / scale, side = side)?.let(onZone)
+        }
         Canvas(
             Modifier
                 .fillMaxSize()
                 .semantics { contentDescription = description }
                 .pointerInput(Unit) {
-                    detectTapGestures { tap ->
-                        val now = FigurePlacement(scale, left, top)
-                        BodyFigure.zoneAt(now.toFigure(tap), slop = 16.dp.toPx() / scale)?.let(currentOnZone)
-                    }
+                    detectTapGestures { onTap(it, 16.dp.toPx()) }
                 },
         ) {
             if (labels && zoomed < 1f) drawGuides(overview, nameWidths, 1 - zoomed, colors.ink)
+            val now = FigurePlacement(scale, left, top)
             // Al acercar una zona el cuerpo no puede pisar el título; por abajo sí sigue tras la hoja.
             clipRect(top = 0f, bottom = size.height * 2) {
                 withTransform({
                     translate(left, top)
                     scale(scale, scale, Offset.Zero)
-                }) { drawFigure(summary, highlighted, zoomed, colors) }
+                }) { drawBody(side, lastZone, zoomed, colors) }
+                drawTopFade(now, colors)
+                val radius = overviewRadius + (zoneRadius - overviewRadius) * zoomed
+                for (group in groups) drawMoonGroup(
+                    group, now.toScreen(group.center), radius, group.moles.any { it.entry.id in highlighted }, measurer, colors,
+                )
             }
-            val fade = 28.dp.toPx()
-            val cut = (-(top + BodyFigure.bounds.top * scale) / fade).coerceIn(0f, 1f)
-            if (cut > 0f) drawRect(
-                Brush.verticalGradient(listOf(colors.field, colors.field.copy(alpha = 0f)), endY = fade),
-                size = Size(size.width, fade), alpha = cut,
-            )
         }
 
         if (labels) AnimatedVisibility(openZone == null, enter = fadeIn(tween(220, 180)), exit = fadeOut(tween(120))) {
             Box(Modifier.fillMaxSize()) {
-                for (label in LABELS) ZoneLabel(
-                    zone = summary?.zone(label.region),
-                    region = label.region,
-                    onClick = { onZone(label.region) },
-                    modifier = with(density) {
-                        Modifier.absoluteOffset(
-                            labelLeft(label, overview, width, this@with.density).toDp(),
-                            (overview.top + label.line * overview.scale - LABEL_LINE_Y.toPx()).coerceAtLeast(0f).toDp(),
-                        )
-                    },
-                )
+                for (label in LABELS) {
+                    val region = label.region.seenFrom(side)
+                    ZoneLabel(
+                        zone = summary?.zone(region, side),
+                        name = names.getValue(label.region),
+                        onClick = { onZone(region) },
+                        modifier = with(density) {
+                            Modifier.absoluteOffset(
+                                labelLeft(label, overview, width, this@with.density).toDp(),
+                                (overview.top + label.line * overview.scale - LABEL_LINE_Y.toPx()).coerceAtLeast(0f).toDp(),
+                            )
+                        },
+                    )
+                }
             }
         }
     }
@@ -236,23 +280,47 @@ private fun DrawScope.drawGuides(figure: FigurePlacement, nameWidths: Map<BodyRe
     }
 }
 
-private fun DrawScope.drawFigure(summary: BodyMapSummary?, highlighted: BodyRegionId?, zoomed: Float, colors: BodyMapColors) {
+/** El cuerpo en sus unidades, sin lunares. [others] apaga, de 0 a 1, las zonas que no son [region]. */
+internal fun DrawScope.drawBody(side: BodySide, region: BodyRegionId?, others: Float, colors: BodyMapColors) {
+    val lit = region?.seenFrom(side)
     for (zone in BodyFigure.zones) {
-        val dimmed = if (zone.region == highlighted) 0f else zoomed
-        drawPath(zone.path, lerp(colors.body, colors.bodyFaint, dimmed))
+        drawPath(zone.path, lerp(colors.body, colors.bodyFaint, if (zone.region == lit) 0f else others))
     }
     drawPath(BodyFigure.seams, colors.field, style = Stroke(4f, cap = StrokeCap.Round))
-    drawPath(BodyFigure.frontDetails, colors.bodyLine, style = Stroke(2.5f, cap = StrokeCap.Round))
-    if (summary == null) return
-    for (zone in BodyFigure.zones) {
-        if (zone.region != highlighted && zoomed > 0.5f) continue
-        val mole = summary.zone(zone.region).mostOverdue ?: continue
-        drawMoon(zone.moon, if (mole.due) 16f else 13f, mole.phase, mole.due, colors)
-    }
+    drawPath(BodyFigure.details(side), colors.bodyLine, style = Stroke(2.5f, cap = StrokeCap.Round))
+}
+
+/** Difumina el corte de arriba cuando el cuerpo, de cerca, no cabe entero. */
+internal fun DrawScope.drawTopFade(figure: FigurePlacement, colors: BodyMapColors) {
+    val fade = 28.dp.toPx()
+    val cut = (-(figure.top + BodyFigure.bounds.top * figure.scale) / fade).coerceIn(0f, 1f)
+    if (cut > 0f) drawRect(
+        Brush.verticalGradient(listOf(colors.field, colors.field.copy(alpha = 0f)), endY = fade),
+        size = Size(size.width, fade), alpha = cut,
+    )
+}
+
+private fun DrawScope.drawMoonGroup(
+    group: MoonGroup, center: Offset, baseRadius: Float, highlighted: Boolean, measurer: TextMeasurer, colors: BodyMapColors,
+) {
+    val radius = if (group.mole.due) baseRadius * 1.2f else baseRadius
+    if (highlighted) drawCircle(colors.moon, radius + 5.dp.toPx(), center, style = Stroke(2.dp.toPx()))
+    drawMoon(center, radius, group.mole.phase, group.mole.due, colors)
+    if (group.moles.size == 1 || baseRadius < MIN_COUNTED_MOON.toPx()) return
+    // El número no crece con la letra del sistema: con letra grande manda la lista de zonas.
+    val style = TextStyle(colors.panelInk, 11.dp.toSp(), FontWeight.Bold)
+    val count = measurer.measure(group.moles.size.toString(), style)
+    val height = 15.dp.toPx()
+    val size = Size(max(height, count.size.width + 8.dp.toPx()), height)
+    val corner = Offset(center.x + radius * 0.5f, center.y - radius * 0.5f - height)
+    val round = CornerRadius(height / 2)
+    drawRoundRect(colors.panel, corner, size, round)
+    drawRoundRect(colors.moonDark, corner, size, round, style = Stroke(1.dp.toPx()))
+    drawText(count, topLeft = corner + Offset((size.width - count.size.width) / 2, (height - count.size.height) / 2))
 }
 
 @Composable
-private fun ZoneLabel(zone: ZoneSummary?, region: BodyRegionId, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun ZoneLabel(zone: ZoneSummary?, name: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val colors = LocalBodyMapColors.current
     Column(
         modifier
@@ -262,7 +330,7 @@ private fun ZoneLabel(zone: ZoneSummary?, region: BodyRegionId, onClick: () -> U
             .padding(vertical = 6.dp),
         verticalArrangement = Arrangement.spacedBy(1.dp),
     ) {
-        Text(stringResource(regionName(region)), color = colors.ink, style = MapType.zone)
+        Text(name, color = colors.ink, style = MapType.zone)
         if (zone != null) ZoneCounts(zone, colors.ink, colors.ink)
     }
 }
@@ -283,4 +351,10 @@ internal fun ZoneCounts(zone: ZoneSummary, color: Color, dueColor: Color) {
     }
 }
 
-internal fun regionName(region: BodyRegionId): Int = BodyRegions.item(region)?.nameRes ?: R.string.map_unassigned_zone
+/** El torso visto por detrás es la espalda; las demás zonas se llaman igual por los dos lados. */
+internal fun regionName(region: BodyRegionId, side: BodySide): Int =
+    if (region == BodyRegionId.TORSO && side == BodySide.BACK) R.string.map_back_zone
+    else BodyRegions.item(region)?.nameRes ?: R.string.map_unassigned_zone
+
+internal fun figureName(side: BodySide): Int =
+    if (side == BodySide.BACK) R.string.map_figure_back else R.string.map_figure_front

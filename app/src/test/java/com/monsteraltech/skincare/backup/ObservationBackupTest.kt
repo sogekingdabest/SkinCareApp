@@ -1,5 +1,7 @@
 package com.monsteraltech.skincare.backup
 
+import com.google.gson.Gson
+import com.monsteraltech.skincare.body.domain.BodySide
 import java.time.Instant
 import com.monsteraltech.skincare.account.AccountSettings
 import com.monsteraltech.skincare.body.mole.data.local.LocalMoleMapper
@@ -42,7 +44,7 @@ class ObservationBackupTest {
         val normalized = service.normalizeLegacyPayload(payload(1))
         val repeated = service.normalizeLegacyPayload(payload(1))
         assertEquals(normalized, repeated)
-        assertEquals(3, normalized.schemaVersion)
+        assertEquals(4, normalized.schemaVersion)
         assertEquals(1, normalized.analyses.size)
         assertEquals(normalized.analyses.single().id, normalized.moles.single().currentAnalysisId)
         assertEquals("original.jpg", normalized.analyses.single().imagePath)
@@ -117,7 +119,7 @@ class ObservationBackupTest {
         val old = payload().copy(moles = listOf(mole.copy(currentAnalysisId = analysis.id,
             bodyPart = "Brazo derecho", bodyPartColorCode = "#FFED1C24")))
         val migrated = service.normalizeLegacyPayload(old)
-        assertEquals(3, migrated.schemaVersion)
+        assertEquals(4, migrated.schemaVersion)
         assertEquals("right_arm", migrated.moles.single().bodyRegionId)
         assertEquals(old.analyses, migrated.analyses)
         assertEquals(old.imageEntries, migrated.imageEntries)
@@ -126,7 +128,7 @@ class ObservationBackupTest {
     }
 
     @Test fun `modern backup IDs have authority over labels and palettes`() {
-        val modern = payload().copy(schemaVersion = 3,
+        val modern = payload().copy(schemaVersion = 4,
             moles = listOf(mole.copy(currentAnalysisId = analysis.id, bodyPart = "Changed",
                 bodyPartColorCode = "#FF000000", bodyRegionId = "left_leg")))
         assertEquals(modern, service.normalizeLegacyPayload(modern))
@@ -138,4 +140,55 @@ class ObservationBackupTest {
         service.validatePayload(payload().copy(schemaVersion = 3,
             moles = listOf(mole.copy(currentAnalysisId = analysis.id, bodyRegionId = "not-an-id"))))
     }
+
+    /** Lo que Gson lee de una copia real: los campos que esa versión no tenía llegan a null. */
+    private fun legacyJson(version: Int): BackupPayload {
+        val missing = buildList {
+            addAll(listOf("bodySide", "bodyPointX", "bodyPointY"))
+            if (version < 3) add("bodyRegionId")
+            if (version < 2) add("currentAnalysisId")
+        }
+        val stored = payload(if (version == 1) 1 else 2).copy(schemaVersion = version)
+        val json = Gson().toJsonTree(stored.copy(moles = stored.moles.map {
+            it.copy(bodyPart = "Brazo derecho", bodyPartColorCode = "#FFED1C24", bodyRegionId = "right_arm") })).asJsonObject
+        json.getAsJsonArray("moles").forEach { mole -> missing.forEach { mole.asJsonObject.remove(it) } }
+        return Gson().fromJson(json, BackupPayload::class.java)
+    }
+
+    @Test fun `every older backup is read from its real JSON and leaves its moles unplaced`() {
+        for (version in 1..3) {
+            val old = legacyJson(version)
+            service.validatePayload(old)
+            val migrated = service.normalizeLegacyPayload(old)
+            service.validatePayload(migrated)
+            val restored = migrated.moles.single()
+            assertEquals("versión $version", 4, migrated.schemaVersion)
+            assertEquals("versión $version", "right_arm", restored.bodyRegionId)
+            assertEquals("versión $version", BodySide.UNSPECIFIED.value, restored.bodySide)
+            assertNull("versión $version", restored.bodyPointX)
+            assertNull("versión $version", restored.bodyPointY)
+            assertEquals("versión $version", migrated.analyses.single().id, restored.currentAnalysisId)
+        }
+    }
+
+    @Test fun `current backup keeps the side and the exact point through JSON`() {
+        val placed = placed("back", 0.4375, 0.2)
+        val read = Gson().fromJson(Gson().toJson(placed), BackupPayload::class.java)
+        service.validatePayload(read)
+        assertEquals(placed.moles, service.normalizeLegacyPayload(read).moles)
+        service.validatePayload(placed("front", null, null))
+        service.validatePayload(placed("unspecified", null, null))
+    }
+
+    @Test fun `positions that make no sense are rejected before restoring data`() {
+        val cases = listOf(placed("sideways", null, null), placed("front", 0.5, null), placed("front", null, 0.5),
+            placed("front", 1.01, 0.5), placed("back", 0.5, -0.01), placed("unspecified", 0.5, 0.5),
+            legacyJson(3).copy(schemaVersion = 4))
+        cases.forEachIndexed { index, invalid ->
+            assertThrows("caso $index", IllegalArgumentException::class.java) { service.validatePayload(invalid) }
+        }
+    }
+
+    private fun placed(side: String, x: Double?, y: Double?) = payload().copy(schemaVersion = 4,
+        moles = listOf(mole.copy(currentAnalysisId = analysis.id, bodySide = side, bodyPointX = x, bodyPointY = y)))
 }

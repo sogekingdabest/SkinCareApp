@@ -75,6 +75,15 @@ class MoleViewerViewModel @Inject constructor(
         args?.let { load(it) }
     }
 
+    /** Tras situar el lunar solo cambia su sitio: no hace falta volver a cargar la observación. */
+    fun refreshPlace() {
+        val moleId = args?.moleId ?: return
+        viewModelScope.launch {
+            val owner = activeProfile.ownerId ?: return@launch
+            moleRepository.getMoleWithAnalysis(owner, moleId, args?.analysisId).onSuccess { _mole.value = it.mole }
+        }
+    }
+
     private fun load(args: MoleViewerArgs) {
         if (args.moleId.isBlank()) _uiState.value = UiState.NoAnalysis
         else loadFromRepository(args.moleId)

@@ -1,6 +1,8 @@
 package com.monsteraltech.skincare.analysis
 import androidx.activity.enableEdgeToEdge
 import com.monsteraltech.skincare.body.domain.BodyRegionId
+import com.monsteraltech.skincare.body.domain.BodySide
+import com.monsteraltech.skincare.body.placement.BodyPlacementActivity
 import com.monsteraltech.skincare.body.presentation.BodyRegionContract
 import com.monsteraltech.skincare.body.presentation.BodyRegions
 import android.content.Intent
@@ -156,10 +158,13 @@ class AnalysisResultActivity : AppCompatActivity() {
                     viewModel.savedCapture.collect { saved ->
                         if (saved != null && !hasNavigated) {
                             hasNavigated = true
-                            val message = saved.existingMoleTitle?.let { getString(R.string.save_associated_success, it) }
-                                ?: getString(R.string.save_success)
-                            Toast.makeText(this@AnalysisResultActivity, message, Toast.LENGTH_SHORT).show()
                             navigateBack(saved.regionId)
+                            // Encima del destino de siempre: al marcarlo o saltárselo se llega a él. Esa pantalla
+                            // ya dice que se ha guardado; un aviso flotante taparía sus botones.
+                            if (saved.existingMoleTitle == null) startActivity(BodyPlacementActivity.intent(
+                                this@AnalysisResultActivity, saved.moleId, captureArgs?.side ?: BodySide.UNSPECIFIED, justSaved = true))
+                            else Toast.makeText(this@AnalysisResultActivity,
+                                getString(R.string.save_associated_success, saved.existingMoleTitle), Toast.LENGTH_SHORT).show()
                             captureArgs?.let { drafts.discard(it.captureId) }
                         }
                     }

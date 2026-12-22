@@ -1,6 +1,8 @@
 package com.monsteraltech.skincare.body.mole.model
 import java.time.Instant
+import com.monsteraltech.skincare.body.domain.BodyPoint
 import com.monsteraltech.skincare.body.domain.BodyRegionId
+import com.monsteraltech.skincare.body.domain.BodySide
 data class MoleData(
     val id: String = "",
     val title: String = "",
@@ -28,5 +30,8 @@ data class MoleData(
     val urgency: String = "",
     val analysisMetadata: Map<String, Any> = emptyMap(),
     val currentAnalysisId: String? = null,
-    val bodyRegionId: BodyRegionId? = null
+    val bodyRegionId: BodyRegionId? = null,
+    val bodySide: BodySide = BodySide.UNSPECIFIED,
+    /** Null si el lunar está sin situar. */
+    val bodyPoint: BodyPoint? = null
 )

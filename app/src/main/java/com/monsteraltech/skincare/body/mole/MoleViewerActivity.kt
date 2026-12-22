@@ -5,6 +5,7 @@ import android.view.View
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
@@ -27,6 +28,7 @@ import com.monsteraltech.skincare.body.mole.model.UserAbcdeInput
 import com.monsteraltech.skincare.body.mole.util.ImageLoadingUtil
 import com.monsteraltech.skincare.body.mole.util.RiskLevelTranslator
 import com.monsteraltech.skincare.body.mole.view.EmptyStateView
+import com.monsteraltech.skincare.body.placement.BodyPlacementActivity
 import com.monsteraltech.skincare.camera.CameraActivity
 import com.monsteraltech.skincare.camera.MoleCaptureContract
 import com.monsteraltech.skincare.databinding.ActivityMoleViewerBinding
@@ -46,6 +48,9 @@ class MoleViewerActivity : AppCompatActivity() {
     private lateinit var args: MoleViewerArgs
     /** D de la observación mostrada: null si la app no lo midió, para comparar en su misma escala. */
     private var appDiameterScore: Float? = null
+    private val placement = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        if (it.resultCode == RESULT_OK) viewModel.refreshPlace()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -63,6 +68,7 @@ class MoleViewerActivity : AppCompatActivity() {
         binding.captureFollowUpButton.setOnClickListener {
             openFollowUpCapture()
         }
+        binding.placeOnBodyButton.setOnClickListener { placement.launch(BodyPlacementActivity.intent(this, args.moleId)) }
         binding.captureFollowUpButton.visibility =
             if (
                 args.moleId.isNotBlank() &&
@@ -105,6 +111,11 @@ class MoleViewerActivity : AppCompatActivity() {
                 launch { viewModel.uiState.collect { render(it) } }
                 launch { viewModel.isSavingUserValues.collect { renderSaving(it) } }
                 launch { viewModel.events.collect { handleEvent(it) } }
+                launch {
+                    viewModel.mole.collect { mole ->
+                        binding.placeOnBodyButton.setText(if (mole?.bodyPoint == null) R.string.viewer_place else R.string.viewer_move)
+                    }
+                }
             }
         }
     }
@@ -143,6 +154,7 @@ class MoleViewerActivity : AppCompatActivity() {
     private fun render(state: MoleViewerViewModel.UiState) {
         binding.captureFollowUpButton.visibility = if (args.analysisId == null &&
             (state is MoleViewerViewModel.UiState.Analysis || (state is MoleViewerViewModel.UiState.NoAnalysis && viewModel.mole.value != null))) View.VISIBLE else View.GONE
+        binding.placeOnBodyButton.visibility = binding.captureFollowUpButton.visibility
         binding.emptyStateView.hideRetryIndicators()
         when (state) {
             is MoleViewerViewModel.UiState.Loading -> {

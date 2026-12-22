@@ -23,6 +23,7 @@ internal class BodyMapColors(
     val moon: Color, val moonDark: Color, val moonFull: Color,
     val capsule: Color, val onCapsule: Color,
     val panel: Color, val panelInk: Color, val panelSoft: Color, val rule: Color, val handle: Color,
+    val pill: Color,
     val action: Color, val onAction: Color,
 )
 
@@ -51,7 +52,7 @@ internal fun BodyMapTheme(content: @Composable () -> Unit) {
         capsule = colorResource(R.color.map_capsule), onCapsule = colorResource(R.color.map_on_capsule),
         panel = colorResource(R.color.map_panel), panelInk = colorResource(R.color.map_panel_ink),
         panelSoft = colorResource(R.color.map_panel_soft), rule = colorResource(R.color.map_rule),
-        handle = colorResource(R.color.map_handle),
+        handle = colorResource(R.color.map_handle), pill = colorResource(R.color.map_pill),
         action = colorResource(R.color.map_action), onAction = colorResource(R.color.map_on_action),
     )
     val scheme = (if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()).copy(

@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.monsteraltech.skincare.account.AccountProfileRepository
 import com.monsteraltech.skincare.account.AccountSettings
 import com.monsteraltech.skincare.body.domain.BodyRegionId
+import com.monsteraltech.skincare.body.domain.BodySide
 import com.monsteraltech.skincare.body.mole.domain.model.MoleListQuery
 import com.monsteraltech.skincare.body.mole.domain.repository.MoleReadRepository
 import com.monsteraltech.skincare.data.identity.ActiveProfile
@@ -63,6 +64,11 @@ class BodyMapViewModel @Inject constructor(
         .map(BodyRegionId::fromValue)
         .stateIn(viewModelScope, SharingStarted.Eagerly, BodyRegionId.fromValue(saved[OPEN_ZONE]))
 
+    /** Lado que se está viendo, delante o detrás. Sobrevive igual que la zona. */
+    val side: StateFlow<BodySide> = saved.getStateFlow<String?>(SIDE, null)
+        .map(::visibleSide)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, visibleSide(saved[SIDE]))
+
     /**
      * Al volver a la pantalla pueden haber cambiado el día, el intervalo del recordatorio o el
      * perfil. Los lunares ya se observan y no necesitan recarga.
@@ -82,7 +88,13 @@ class BodyMapViewModel @Inject constructor(
         source.value = Source(profile.ownerId.orEmpty(), (source.value?.revision ?: 0) + 1)
     }
 
-    fun openZone(region: BodyRegionId) { saved[OPEN_ZONE] = region.value }
+    /** Con un [side] sin indicar se sigue viendo el mismo lado. */
+    fun openZone(region: BodyRegionId, side: BodySide = BodySide.UNSPECIFIED) {
+        showSide(side)
+        saved[OPEN_ZONE] = region.value
+    }
+
+    fun showSide(side: BodySide) { if (side != BodySide.UNSPECIFIED) saved[SIDE] = side.value }
 
     fun closeZone() { saved[OPEN_ZONE] = null }
 
@@ -116,5 +128,10 @@ class BodyMapViewModel @Inject constructor(
         return (settings ?: AccountSettings()).moleCheckupFrequency
     }
 
-    private companion object { const val OPEN_ZONE = "open_zone" }
+    private companion object {
+        const val OPEN_ZONE = "open_zone"
+        const val SIDE = "side"
+
+        fun visibleSide(value: String?): BodySide = if (value == BodySide.BACK.value) BodySide.BACK else BodySide.FRONT
+    }
 }

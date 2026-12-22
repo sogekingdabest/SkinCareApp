@@ -5,6 +5,7 @@ import com.monsteraltech.skincare.account.AccountProfileRepository
 import com.monsteraltech.skincare.account.AccountResult
 import com.monsteraltech.skincare.account.AccountSettings
 import com.monsteraltech.skincare.body.domain.BodyRegionId
+import com.monsteraltech.skincare.body.domain.BodySide
 import com.monsteraltech.skincare.body.map.BodyMapViewModel.UiState
 import com.monsteraltech.skincare.body.mole.domain.model.MoleListEntry
 import com.monsteraltech.skincare.body.mole.domain.model.MoleListPage
@@ -141,6 +142,21 @@ class BodyMapViewModelTest {
         restored.closeZone(); runCurrent()
         assertNull(restored.openZone.value)
         assertNull(model(SavedStateHandle(mapOf("open_zone" to "not-a-zone"))).openZone.value)
+    }
+
+    @Test fun `the visible side survives recreation and an unspecified side keeps the current one`() = runTest(dispatcher) {
+        val saved = SavedStateHandle()
+        val model = model(saved)
+        assertEquals(BodySide.FRONT, model.side.value)
+        model.openZone(BodyRegionId.TORSO, BodySide.BACK); runCurrent()
+        assertEquals(BodySide.BACK, model.side.value)
+        model.openZone(BodyRegionId.HEAD); runCurrent()
+        assertEquals(BodySide.BACK, model.side.value)
+        model.closeZone()
+        assertEquals(BodySide.BACK, model(saved).side.value)
+        model.showSide(BodySide.FRONT)
+        assertEquals(BodySide.FRONT, model(saved).side.value)
+        assertEquals(BodySide.FRONT, model(SavedStateHandle(mapOf("side" to "unspecified"))).side.value)
     }
 
     private fun model(saved: SavedStateHandle = SavedStateHandle()) =

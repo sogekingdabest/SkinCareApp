@@ -7,14 +7,36 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.vector.PathParser
+import com.monsteraltech.skincare.body.domain.BodyPoint
 import com.monsteraltech.skincare.body.domain.BodyRegionId
+import com.monsteraltech.skincare.body.domain.BodySide
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
+internal val BodySide.opposite: BodySide
+    get() = when (this) {
+        BodySide.FRONT -> BodySide.BACK
+        BodySide.BACK -> BodySide.FRONT
+        BodySide.UNSPECIFIED -> this
+    }
+
 /**
- * Silueta vista de frente en su propio espacio de [WIDTH] x [HEIGHT] unidades. Como el usuario
- * se ve de frente, su lado derecho queda a la izquierda del dibujo.
+ * Zona que ocupa en la vista [side] el hueco que esta ocupa de frente: al dar la vuelta al cuerpo,
+ * brazos y piernas cambian de lado en el dibujo. Vale en los dos sentidos.
+ */
+internal fun BodyRegionId.seenFrom(side: BodySide): BodyRegionId = if (side != BodySide.BACK) this else when (this) {
+    BodyRegionId.RIGHT_ARM -> BodyRegionId.LEFT_ARM
+    BodyRegionId.LEFT_ARM -> BodyRegionId.RIGHT_ARM
+    BodyRegionId.RIGHT_LEG -> BodyRegionId.LEFT_LEG
+    BodyRegionId.LEFT_LEG -> BodyRegionId.RIGHT_LEG
+    else -> this
+}
+
+/**
+ * Silueta en su propio espacio de [WIDTH] x [HEIGHT] unidades. De frente, el lado derecho de la
+ * persona queda a la izquierda del dibujo; de espaldas, a la derecha. El contorno es simétrico y
+ * sirve para las dos vistas.
  */
 internal object BodyFigure {
     const val WIDTH = 300f
@@ -24,10 +46,10 @@ internal object BodyFigure {
     val bounds = Rect(8f, 38f, 292f, 807f)
 
     /**
-     * [moon] es el centro de la zona, donde va su luna resumen: no indica dónde está ningún lunar.
-     * [view] es lo que se encuadra al abrir la zona.
+     * [region] es la que ocupa esta parte del dibujo de frente. [center] es un punto cualquiera de
+     * dentro, por el que empezar a marcar; [view], lo que se encuadra al abrir la zona.
      */
-    class Zone(val region: BodyRegionId, clip: String, val moon: Offset, val view: Rect) {
+    class Zone(val region: BodyRegionId, clip: String, val center: Offset, val view: Rect) {
         val path: Path = Path.combine(PathOperation.Intersect, outline, parse(clip))
         private val touchable = Region().apply {
             setPath(path.asAndroidPath(), Region(0, 0, WIDTH.toInt(), HEIGHT.toInt()))
@@ -73,23 +95,56 @@ internal object BodyFigure {
         parse("M130 152Q150 162 170 152M76 158Q82 200 88 242M224 158Q218 200 212 242M76 394Q108 424 150 430Q192 424 224 394")
     }
 
-    /** Clavículas, ombligo y rodillas: dicen que el cuerpo está de frente. */
-    val frontDetails: Path by lazy(LazyThreadSafetyMode.NONE) {
+    /** Clavículas, ombligo y rodillas, o columna, omóplatos y corvas: dicen de qué lado se ve el cuerpo. */
+    fun details(side: BodySide): Path = if (side == BodySide.BACK) backDetails else frontDetails
+
+    private val backDetails: Path by lazy(LazyThreadSafetyMode.NONE) {
+        parse("M150 184V366M108 200Q132 214 126 250M192 200Q168 214 174 250M104 600Q115 594 128 600M196 600Q185 594 172 600")
+    }
+
+    private val frontDetails: Path by lazy(LazyThreadSafetyMode.NONE) {
         parse("M102 184Q124 178 142 188M198 184Q176 178 158 188M150 352V360M102 590Q114 600 126 592M198 590Q186 600 174 592")
     }
 
-    fun zone(region: BodyRegionId?): Zone? = zones.firstOrNull { it.region == region }
+    fun zone(region: BodyRegionId?, side: BodySide): Zone? {
+        val drawn = region?.seenFrom(side)
+        return zones.firstOrNull { it.region == drawn }
+    }
 
     /** Zona tocada. [slop] perdona los toques que caen justo fuera, porque los brazos son finos. */
-    fun zoneAt(point: Offset, slop: Float): BodyRegionId? {
-        zones.firstOrNull { it.contains(point) }?.let { return it.region }
-        for (radius in listOf(slop / 2, slop)) for (step in 0 until 8) {
-            val angle = step * Math.PI / 4
+    fun zoneAt(point: Offset, slop: Float, side: BodySide): BodyRegionId? {
+        val inside = nearest(point, slop, null, side) ?: return null
+        return zones.first { it.contains(inside) }.region.seenFrom(side)
+    }
+
+    /**
+     * El propio [point] si cae en el cuerpo o, si no, uno de dentro a [slop] como mucho. Con
+     * [region], solo vale esa zona.
+     */
+    fun nearest(point: Offset, slop: Float, region: BodyRegionId?, side: BodySide): Offset? {
+        val allowed = if (region == null) zones else listOfNotNull(zone(region, side))
+        if (allowed.any { it.contains(point) }) return point
+        for (ring in 1..RINGS) for (step in 0 until DIRECTIONS) {
+            val angle = step * 2 * Math.PI / DIRECTIONS
+            val radius = slop * ring / RINGS
             val near = point + Offset((cos(angle) * radius).toFloat(), (sin(angle) * radius).toFloat())
-            zones.firstOrNull { it.contains(near) }?.let { return it.region }
+            if (allowed.any { it.contains(near) }) return near
         }
         return null
     }
+
+    fun offsetOf(point: BodyPoint) = Offset(
+        bounds.left + (point.x * bounds.width).toFloat(), bounds.top + (point.y * bounds.height).toFloat(),
+    )
+
+    fun pointAt(offset: Offset, side: BodySide) = BodyPoint(
+        side,
+        ((offset.x - bounds.left) / bounds.width).toDouble().coerceIn(0.0, 1.0),
+        ((offset.y - bounds.top) / bounds.height).toDouble().coerceIn(0.0, 1.0),
+    )
+
+    private const val RINGS = 6
+    private const val DIRECTIONS = 16
 
     private fun parse(data: String): Path = PathParser().parsePathString(data).toPath()
 

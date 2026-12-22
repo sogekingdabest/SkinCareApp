@@ -8,6 +8,9 @@ import androidx.test.platform.app.InstrumentationRegistry
 import java.time.Instant
 import com.google.gson.Gson
 import com.monsteraltech.skincare.account.AccountSettings
+import com.monsteraltech.skincare.body.domain.BodyPoint
+import com.monsteraltech.skincare.body.domain.BodyRegionId
+import com.monsteraltech.skincare.body.domain.BodySide
 import com.monsteraltech.skincare.body.mole.data.local.LocalMoleMapper
 import com.monsteraltech.skincare.body.mole.data.local.LocalObservationStore
 import com.monsteraltech.skincare.body.mole.data.local.SkinCareDatabase
@@ -170,17 +173,61 @@ class BackupConsistencyTest {
         assertTrue(secret.all { it == '\u0000' })
     }
 
-    private fun rawBackup(includePhoto: Boolean): File {
+    @Test fun placeOnTheBodySurvivesTheCopyAndOnlyCompletesUnplacedMoles() = runBlocking {
+        val point = BodyPoint(BodySide.BACK, 0.4375, 0.2)
+        val dao = database.moleDao()
+        observations.create(mapper.toEntity(MoleData(id = "m", userId = profile.ownerId, bodyRegionId = BodyRegionId.TORSO)),
+            analysis("first", photo("photo")))
+        observations.place(profile.ownerId, "m", point, BodyRegionId.TORSO)
+        val backup = File(root, "placed.skb")
+        service().exportTo(Uri.fromFile(backup), password()).getOrThrow()
+        suspend fun restored(): BodyPoint? {
+            service().importFrom(Uri.fromFile(backup), password()).getOrThrow()
+            return mapper.toModel(dao.getAllMoles(profile.ownerId).single()).bodyPoint
+        }
+        // Lo que ya está situado en el móvil manda sobre la copia.
+        val moved = BodyPoint(BodySide.FRONT, 0.5, 0.3)
+        observations.place(profile.ownerId, "m", moved, BodyRegionId.TORSO)
+        assertEquals(moved, restored())
+        observations.place(profile.ownerId, "m", null, BodyRegionId.TORSO)
+        assertEquals(point, restored())
+        profile.owner = "target"
+        assertEquals(point, restored())
+    }
+
+    @Test fun realArchivesFromEveryOlderVersionAreRestoredWithoutAPlace() = runBlocking {
+        for (version in 1..3) {
+            profile.owner = "restored-v$version"
+            val backup = rawBackup(includePhoto = true, version = version)
+            val report = service().importFrom(Uri.fromFile(backup), password()).getOrThrow()
+            assertEquals("v$version", BackupSummary(1, 1, 1), report.summary)
+            val mole = database.moleDao().getAllMoles(profile.ownerId).single()
+            assertEquals("v$version", BodyRegionId.TORSO.value, mole.bodyRegionId)
+            assertEquals("v$version", BodySide.UNSPECIFIED.value, mole.bodySide)
+            assertNull("v$version", mole.bodyPointX)
+            assertNotNull("v$version", observations.current(profile.ownerId, mole.id).analysis)
+        }
+    }
+
+    /** La copia tal como la escribía cada versión: sin los campos que entonces no existían. */
+    private fun rawBackup(includePhoto: Boolean, version: Int = 2): File {
         val entry = "images/${"a".repeat(64)}.bin"
         val savedAnalysis = analysis("capture", "original.jpg")
         val mole = mapper.toEntity(MoleData(id = "m", userId = profile.ownerId, analysisCount = 1,
-            aiResult = "result", currentAnalysisId = "capture", imageUrl = "original.jpg"))
-        val payload = BackupPayload(2, 1000, listOf(mole), listOf(savedAnalysis),
+            aiResult = "result", currentAnalysisId = "capture", imageUrl = "original.jpg", bodyRegionId = BodyRegionId.TORSO,
+            bodyPart = "Torso", bodyPartColorCode = "#FFFFC90E"))
+        val payload = BackupPayload(version, 1000, listOf(mole), if (version == 1) emptyList() else listOf(savedAnalysis),
             if (includePhoto) mapOf("original.jpg" to entry) else emptyMap(), AccountSettings(autoBackup = true))
         return File(root, "raw.skb").also { file -> file.outputStream().use { output ->
             EncryptedBackupCodec().encrypt(output, password()) { plain ->
                 val data = DataOutputStream(plain)
-                val json = Gson().toJson(payload).toByteArray(Charsets.UTF_8)
+                val tree = Gson().toJsonTree(payload).asJsonObject
+                tree.getAsJsonArray("moles").forEach { stored ->
+                    stored.asJsonObject.remove("bodySide")
+                    if (version < 3) stored.asJsonObject.remove("bodyRegionId")
+                    if (version < 2) stored.asJsonObject.remove("currentAnalysisId")
+                }
+                val json = tree.toString().toByteArray(Charsets.UTF_8)
                 data.writeInt(json.size); data.write(json); data.writeInt(if (includePhoto) 1 else 0)
                 if (includePhoto) { data.writeUTF(entry); data.writeLong(5); data.write("photo".toByteArray()) }
             }

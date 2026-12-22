@@ -54,6 +54,10 @@
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
         <activity
+            android:name=".body.placement.BodyPlacementActivity"
+            android:exported="false"
+            android:theme="@style/Theme.SkinCare_TFM" />
+        <activity
             android:name=".body.mole.MoleDetailActivity"
             android:exported="false" />
         <activity

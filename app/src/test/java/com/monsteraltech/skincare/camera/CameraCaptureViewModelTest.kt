@@ -2,6 +2,7 @@ package com.monsteraltech.skincare.camera
 
 import androidx.lifecycle.SavedStateHandle
 import com.monsteraltech.skincare.body.domain.BodyRegionId
+import com.monsteraltech.skincare.body.domain.BodySide
 import com.monsteraltech.skincare.data.identity.ActiveProfile
 import io.mockk.*
 import java.io.File
@@ -19,10 +20,10 @@ class CameraCaptureViewModelTest {
     @Test fun `a completed photo waits for the screen and retains capture time arguments`() {
         every { drafts.create() } returns CaptureDraftStore.Draft(id, File("fixture.jpg"))
         val model = CameraCaptureViewModel(drafts, profile, SavedStateHandle())
-        model.prepare(true, BodyRegionId.LEFT_ARM, "m")
+        model.prepare(true, BodyRegionId.LEFT_ARM, "m", BodySide.BACK)
         assertTrue(model.isCapturing.value)
         model.completed(id)
-        assertEquals(CaptureArgs(id, true, BodyRegionId.LEFT_ARM, "m"), model.preview.value)
+        assertEquals(CaptureArgs(id, true, BodyRegionId.LEFT_ARM, "m", BodySide.BACK), model.preview.value)
         verify(exactly = 1) { drafts.markReady(id) }
         model.previewOpened("wrong")
         assertNotNull(model.preview.value)

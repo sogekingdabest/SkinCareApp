@@ -1,6 +1,7 @@
 package com.monsteraltech.skincare.backup
 
 import com.monsteraltech.skincare.body.data.LegacyBodyRegionMapping
+import com.monsteraltech.skincare.body.domain.BodySide
 import androidx.room.withTransaction
 import com.monsteraltech.skincare.body.mole.data.local.AnalysisEntity
 import com.monsteraltech.skincare.body.mole.data.local.LocalMoleMapper
@@ -54,7 +55,7 @@ class BackupRecordRestorer @Inject constructor(
                     ?: incoming.currentAnalysisId
                     ?: history.maxWithOrNull(compareBy<AnalysisEntity> { it.createdAtEpochMillis }.thenBy { it.id })?.id
                 val current = history.firstOrNull { it.id == currentId }
-                val base = local ?: incoming
+                val base = local?.withPlaceFrom(incoming) ?: incoming
                 val summary = if (current == null) base.copy(analysisCount = history.size,
                     imagePath = if (hasImage(base.imagePath)) base.imagePath else incoming.imagePath) else base.copy(
                     currentAnalysisId = current.id, imagePath = current.imagePath,
@@ -111,6 +112,13 @@ class BackupRecordRestorer @Inject constructor(
             id = analysisIds.getValue(analysis.id), moleId = moleIds.getValue(analysis.moleId), userId = ownerId,
             imagePath = imagePaths[analysis.imagePath].orEmpty()
         ) })
+    }
+
+    /** El sitio de la copia solo completa un lunar local de la misma zona que aún está sin situar. */
+    private fun MoleEntity.withPlaceFrom(incoming: MoleEntity): MoleEntity {
+        val unplaced = bodySide == BodySide.UNSPECIFIED.value && bodyPointX == null && bodyPointY == null
+        return if (unplaced && bodyRegionId == incoming.bodyRegionId) copy(bodySide = incoming.bodySide,
+            bodyPointX = incoming.bodyPointX, bodyPointY = incoming.bodyPointY) else this
     }
 
     private fun hasImage(reference: String) = reference.isNotBlank() &&

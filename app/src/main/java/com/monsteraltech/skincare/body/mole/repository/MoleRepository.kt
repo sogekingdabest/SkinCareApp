@@ -1,5 +1,6 @@
 package com.monsteraltech.skincare.body.mole.repository
 
+import com.monsteraltech.skincare.body.domain.BodyPoint
 import com.monsteraltech.skincare.body.domain.BodyRegionId
 import com.monsteraltech.skincare.body.data.LegacyBodyRegionMapping
 import android.content.Context
@@ -219,6 +220,15 @@ class MoleRepository @Inject constructor(
             observations.annotate(userId, moleId, analysisId, metadata)
         }.logFailure("Error al actualizar metadatos de la observación")
     }
+
+    /** Guarda dónde está el lunar en el cuerpo; con [point] null queda sin situar. */
+    suspend fun placeMole(moleId: String, point: BodyPoint?, region: BodyRegionId): Result<Unit> =
+        withContext(Dispatchers.IO) {
+            writeMutex.withLock {
+                runCatching { observations.place(requireCurrentUserId(), moleId, point, region) }
+                    .logFailure("Error al situar el lunar")
+            }
+        }
 
     /** Room is also the durable save receipt: a capture has exactly one observation ID. */
     suspend fun findSavedCapture(captureId: String): CurrentAnalysis? = withContext(Dispatchers.IO) {
