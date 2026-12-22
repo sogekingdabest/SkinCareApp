@@ -1,6 +1,5 @@
 package com.monsteraltech.skincare.body.mole
 
-import com.monsteraltech.skincare.body.domain.BodyRegionId
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -57,8 +56,6 @@ class MoleViewerViewModel @Inject constructor(
     private val _events = Channel<Event>(Channel.BUFFERED)
     val events: Flow<Event> = _events.receiveAsFlow()
 
-    private val _bodyRegionId = MutableStateFlow<BodyRegionId?>(null)
-    val bodyRegionId = _bodyRegionId.asStateFlow()
     private val _mole = MutableStateFlow<MoleData?>(null)
     val mole = _mole.asStateFlow()
     private var args: MoleViewerArgs? = null
@@ -73,6 +70,15 @@ class MoleViewerViewModel @Inject constructor(
 
     fun retry() {
         args?.let { load(it) }
+    }
+
+    /** Tras situar el lunar solo cambia su sitio: no hace falta volver a cargar la observación. */
+    fun refreshPlace() {
+        val moleId = args?.moleId ?: return
+        viewModelScope.launch {
+            val owner = activeProfile.ownerId ?: return@launch
+            moleRepository.getMoleWithAnalysis(owner, moleId, args?.analysisId).onSuccess { _mole.value = it.mole }
+        }
     }
 
     private fun load(args: MoleViewerArgs) {
@@ -116,7 +122,6 @@ class MoleViewerViewModel @Inject constructor(
             retryResult.result
                 .onSuccess { snapshot ->
                     _mole.value = snapshot.mole
-                    _bodyRegionId.value = snapshot.mole.bodyRegionId ?: BodyRegionId.UNKNOWN
                     if (retryResult.attemptsMade > 1) {
                         _events.trySend(Event.RetrySucceeded(retryResult.attemptsMade))
                     }

@@ -1,7 +1,9 @@
 package com.monsteraltech.skincare.body.mole.data.local
 
 import java.time.Instant
+import com.monsteraltech.skincare.body.domain.BodyPoint
 import com.monsteraltech.skincare.body.domain.BodyRegionId
+import com.monsteraltech.skincare.body.domain.BodySide
 import com.monsteraltech.skincare.body.data.LegacyBodyRegionMapping
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
@@ -43,10 +45,15 @@ internal class LocalMoleMapper(
         urgency = mole.urgency,
         analysisMetadataJson = gson.toJson(mole.analysisMetadata),
         currentAnalysisId = mole.currentAnalysisId,
-        bodyRegionId = LegacyBodyRegionMapping.resolve(mole.bodyRegionId, mole.bodyPartColorCode, mole.bodyPart).value
+        bodyRegionId = LegacyBodyRegionMapping.resolve(mole.bodyRegionId, mole.bodyPartColorCode, mole.bodyPart).value,
+        bodySide = (mole.bodyPoint?.side ?: mole.bodySide).value,
+        bodyPointX = mole.bodyPoint?.x,
+        bodyPointY = mole.bodyPoint?.y
     )
 
-    fun toModel(entity: MoleEntity): MoleData = MoleData(
+    fun toModel(entity: MoleEntity): MoleData = toModel(entity, BodySide.fromValue(entity.bodySide) ?: BodySide.UNSPECIFIED)
+
+    private fun toModel(entity: MoleEntity, side: BodySide): MoleData = MoleData(
         id = entity.id,
         userId = entity.userId,
         title = entity.title,
@@ -73,7 +80,9 @@ internal class LocalMoleMapper(
         urgency = entity.urgency,
         analysisMetadata = metadataFromJson(entity.analysisMetadataJson),
         currentAnalysisId = entity.currentAnalysisId,
-        bodyRegionId = BodyRegionId.fromValue(entity.bodyRegionId) ?: BodyRegionId.UNKNOWN
+        bodyRegionId = BodyRegionId.fromValue(entity.bodyRegionId) ?: BodyRegionId.UNKNOWN,
+        bodySide = side,
+        bodyPoint = BodyPoint.of(side, entity.bodyPointX, entity.bodyPointY)
     )
 
     fun toEntity(analysis: AnalysisData, userId: String): AnalysisEntity = AnalysisEntity(

@@ -1,6 +1,8 @@
 package com.monsteraltech.skincare.backup
 
+import com.monsteraltech.skincare.body.domain.BodyPoint
 import com.monsteraltech.skincare.body.domain.BodyRegionId
+import com.monsteraltech.skincare.body.domain.BodySide
 import com.monsteraltech.skincare.body.data.LegacyBodyRegionMapping
 import android.content.Context
 import android.net.Uri
@@ -251,6 +253,7 @@ class LocalBackupService @Inject constructor(
             )
         }
         if (payload.schemaVersion >= 3) require(payload.moles.all { BodyRegionId.fromValue(it.bodyRegionId) != null }) { "La copia contiene IDs de zona corporal no válidos" }
+        if (payload.schemaVersion >= 4) require(payload.moles.all(::hasValidPlace)) { "La copia contiene posiciones de lunares no válidas" }
         require(payload.moles.size <= MAX_MOLES) { "Demasiados lunares en la copia" }
         require(payload.analyses.size <= MAX_ANALYSES) { "Demasiados análisis en la copia" }
         require(payload.imageEntries.size <= MAX_IMAGES) { "Demasiadas imágenes en la copia" }
@@ -279,18 +282,28 @@ class LocalBackupService @Inject constructor(
     }
 
     internal fun normalizeLegacyPayload(payload: BackupPayload): BackupPayload {
-        val observations = if (payload.schemaVersion == 1) {
-            val current = payload.moles.filter { it.analysisCount > 0 || it.analysisResult.isNotBlank() }
-                .map(LegacyObservation::snapshot)
-            val existingIds = payload.analyses.mapTo(mutableSetOf()) { it.id }
-            val analyses = payload.analyses + current.filter { it.id !in existingIds }
-            val currentIds = current.associate { it.moleId to it.id }
-            payload.copy(schemaVersion = 2,
-                moles = payload.moles.map { it.copy(currentAnalysisId = currentIds[it.id]) }, analyses = analyses)
-        } else payload
-        return if (observations.schemaVersion < 3) observations.copy(schemaVersion = 3,
-            moles = observations.moles.map { it.copy(bodyRegionId = LegacyBodyRegionMapping.resolve(
-                null, it.bodyPartColorCode, it.bodyPart).value) }) else observations
+        if (payload.schemaVersion >= PAYLOAD_VERSION) return payload
+        // Gson deja a null los campos que una copia antigua no traía, aunque aquí no lo admitan, y
+        // copy() falla al recibirlos: hay que rellenarlos todos en la primera copia de cada lunar.
+        val moles = payload.moles.map { it.copy(
+            bodyRegionId = if (payload.schemaVersion >= 3) it.bodyRegionId
+                else LegacyBodyRegionMapping.resolve(null, it.bodyPartColorCode, it.bodyPart).value,
+            bodySide = BodySide.UNSPECIFIED.value, bodyPointX = null, bodyPointY = null) }
+        val complete = payload.copy(schemaVersion = PAYLOAD_VERSION, moles = moles)
+        if (payload.schemaVersion > 1) return complete
+        val current = moles.filter { it.analysisCount > 0 || it.analysisResult.isNotBlank() }
+            .map(LegacyObservation::snapshot)
+        val existingIds = payload.analyses.mapTo(mutableSetOf()) { it.id }
+        val currentIds = current.associate { it.moleId to it.id }
+        return complete.copy(moles = moles.map { it.copy(currentAnalysisId = currentIds[it.id]) },
+            analyses = payload.analyses + current.filter { it.id !in existingIds })
+    }
+
+    /** Sin punto, con o sin lado, o con un punto completo dentro de la silueta de un lado concreto. */
+    private fun hasValidPlace(mole: MoleEntity): Boolean {
+        val side = BodySide.fromValue(mole.bodySide) ?: return false
+        return (mole.bodyPointX == null && mole.bodyPointY == null) ||
+            BodyPoint.of(side, mole.bodyPointX, mole.bodyPointY) != null
     }
 
     private fun buildImageEntries(
@@ -351,7 +364,7 @@ class LocalBackupService @Inject constructor(
         const val MIME_TYPE = "application/octet-stream"
         const val FILE_EXTENSION = "skb"
         const val MIN_PASSWORD_LENGTH = EncryptedBackupCodec.MIN_PASSWORD_LENGTH
-        private const val PAYLOAD_VERSION = 3
+        private const val PAYLOAD_VERSION = 4
         private const val MAX_MOLES = 10_000
         private const val MAX_ANALYSES = 100_000
         private const val MAX_IMAGES = 100_000

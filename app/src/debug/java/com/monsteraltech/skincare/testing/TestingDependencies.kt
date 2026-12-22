@@ -1,5 +1,6 @@
 package com.monsteraltech.skincare.testing
 
+import com.monsteraltech.skincare.body.mole.data.local.SkinCareDatabase
 import com.monsteraltech.skincare.camera.CaptureDraftStore
 import com.monsteraltech.skincare.data.auth.AuthRepository
 import com.monsteraltech.skincare.data.identity.ActiveProfile
@@ -14,4 +15,5 @@ interface TestingDependencies {
     fun auth(): AuthRepository
     fun profile(): ActiveProfile
     fun drafts(): CaptureDraftStore
+    fun database(): SkinCareDatabase
 }

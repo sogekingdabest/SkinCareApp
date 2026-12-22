@@ -63,7 +63,7 @@ interface MoleDao {
 
     @Query("""SELECT id, title, description, bodyPart, bodyPartColorCode, bodyRegionId,
         imagePath AS imageReference, analysisResult, analysisCount, createdAtEpochMillis,
-        lastAnalysisAtEpochMillis FROM moles WHERE userId = :userId
+        lastAnalysisAtEpochMillis, bodySide, bodyPointX, bodyPointY FROM moles WHERE userId = :userId
         AND (:regionId IS NULL OR bodyRegionId = :regionId)
         ORDER BY updatedAtEpochMillis DESC, id ASC""")
     fun observeMoleList(userId: String, regionId: String?): Flow<List<MoleListEntry>>

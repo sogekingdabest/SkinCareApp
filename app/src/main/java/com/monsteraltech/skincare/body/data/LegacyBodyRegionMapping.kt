@@ -24,4 +24,12 @@ object LegacyBodyRegionMapping {
         ?: fromColor(color)
         ?: names[label?.trim()?.lowercase(Locale.ROOT)?.replace(Regex("\\s+"), " ")]
         ?: BodyRegionId.UNKNOWN
+
+    /**
+     * Zona que el lunar tiene por sí mismo, o UNKNOWN si la guardada solo es la del punto donde se
+     * marcó y debe cambiar con él. Quien elige la zona al guardar deja también su etiqueta y su color;
+     * los lunares antiguos sin zona conservan una etiqueta que no corresponde a ninguna.
+     */
+    fun ownRegion(id: BodyRegionId, placed: Boolean, color: String?, label: String?): BodyRegionId =
+        if (placed && resolve(null, color, label) == BodyRegionId.UNKNOWN) BodyRegionId.UNKNOWN else id
 }

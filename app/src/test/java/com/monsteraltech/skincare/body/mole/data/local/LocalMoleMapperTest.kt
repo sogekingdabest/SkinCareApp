@@ -2,6 +2,8 @@ package com.monsteraltech.skincare.body.mole.data.local
 
 import java.time.Instant
 import com.monsteraltech.skincare.analysis.AbcdeScoring
+import com.monsteraltech.skincare.body.domain.BodyPoint
+import com.monsteraltech.skincare.body.domain.BodySide
 import com.monsteraltech.skincare.body.mole.model.ABCDEScores
 import com.monsteraltech.skincare.body.mole.model.AnalysisData
 import com.monsteraltech.skincare.body.mole.model.MoleData
@@ -181,5 +183,25 @@ class LocalMoleMapperTest {
         assertEquals(original.bodyRegionId, restored.bodyRegionId)
         assertEquals(original.bodyPartColorCode, restored.bodyPartColorCode)
         assertEquals(original.bodyPart, restored.bodyPart)
+    }
+
+    @Test
+    fun `the place on the body survives the round trip and incomplete data counts as unplaced`() {
+        val point = BodyPoint(BodySide.BACK, 0.25, 0.75)
+        val stored = mapper.toEntity(MoleData(id = "m", bodyPoint = point))
+        assertEquals("back", stored.bodySide)
+        assertEquals(point, mapper.toModel(stored).bodyPoint)
+
+        val sideOnly = mapper.toModel(mapper.toEntity(MoleData(id = "m", bodySide = BodySide.FRONT)))
+        assertEquals(BodySide.FRONT, sideOnly.bodySide)
+        assertNull(sideOnly.bodyPoint)
+
+        val untouched = mapper.toModel(mapper.toEntity(MoleData(id = "m")))
+        assertEquals(BodySide.UNSPECIFIED, untouched.bodySide)
+        assertNull(untouched.bodyPoint)
+
+        val broken = listOf(stored.copy(bodyPointY = null), stored.copy(bodyPointX = 1.2), stored.copy(bodySide = "unspecified"),
+            stored.copy(bodySide = "sideways"))
+        for (entity in broken) assertNull(mapper.toModel(entity).bodyPoint)
     }
 }

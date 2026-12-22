@@ -39,5 +39,9 @@ data class MoleEntity(
     val urgency: String,
     val analysisMetadataJson: String,
     val currentAnalysisId: String? = null,
-    @ColumnInfo(defaultValue = "'unknown'") val bodyRegionId: String = "unknown"
+    @ColumnInfo(defaultValue = "'unknown'") val bodyRegionId: String = "unknown",
+    /** Lado y punto del lunar: ver BodyPoint. Sin punto, el lunar está sin situar. */
+    @ColumnInfo(defaultValue = "'unspecified'") val bodySide: String = "unspecified",
+    val bodyPointX: Double? = null,
+    val bodyPointY: Double? = null
 )

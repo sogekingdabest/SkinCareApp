@@ -7,6 +7,7 @@ import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.monsteraltech.skincare.body.domain.BodyRegionId
+import com.monsteraltech.skincare.body.domain.BodySide
 import com.monsteraltech.skincare.body.mole.data.local.*
 import com.monsteraltech.skincare.body.mole.model.AnalysisData
 import com.monsteraltech.skincare.body.mole.model.MoleData
@@ -37,7 +38,7 @@ class CaptureNavigationTest {
         val draft = drafts.create()
         try {
             draft.file.writeBytes(byteArrayOf(1, 2, 3))
-            val args = CaptureArgs(draft.id, true, BodyRegionId.LEFT_ARM, "m")
+            val args = CaptureArgs(draft.id, true, BodyRegionId.LEFT_ARM, "m", BodySide.BACK)
             val intent = args.toIntent(context, PreviewActivity::class.java)
             assertFalse(intent.hasExtra("PHOTO_PATH"))
             val saved = Bundle().also(args::save)

@@ -1,6 +1,7 @@
 package com.monsteraltech.skincare.body.mole.data.repository
 
 import com.monsteraltech.skincare.body.domain.BodyRegionId
+import com.monsteraltech.skincare.body.domain.BodySide
 import androidx.room.withTransaction
 import com.monsteraltech.skincare.body.mole.data.local.LocalMoleMapper
 import com.monsteraltech.skincare.body.mole.data.local.MoleEntity
@@ -52,5 +53,6 @@ class LocalMoleReadRepository @Inject constructor(
 
     private fun MoleEntity.toListEntry() = MoleListEntry(id, title, description, bodyPart, bodyPartColorCode,
         imagePath, analysisResult, analysisCount, createdAtEpochMillis, lastAnalysisAtEpochMillis,
-        BodyRegionId.fromValue(bodyRegionId) ?: BodyRegionId.UNKNOWN)
+        BodyRegionId.fromValue(bodyRegionId) ?: BodyRegionId.UNKNOWN,
+        BodySide.fromValue(bodySide) ?: BodySide.UNSPECIFIED, bodyPointX, bodyPointY)
 }

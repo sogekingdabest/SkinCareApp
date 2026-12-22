@@ -7,4 +7,7 @@ object MoleCaptureContract {
     const val EXTRA_IS_FRONT_CAMERA = "IS_FRONT_CAMERA"
     const val EXTRA_BODY_PART_COLOR = "BODY_PART_COLOR"
     const val EXTRA_MOLE_ID = "MOLE_ID"
+
+    /** Lado del cuerpo que se veía al pedir la foto: solo decide por dónde se empieza a situar el lunar. */
+    const val EXTRA_BODY_SIDE = "BODY_SIDE"
 }

@@ -6,9 +6,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
@@ -19,14 +24,18 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.monsteraltech.skincare.body.domain.BodyPoint
 import com.monsteraltech.skincare.body.domain.BodyRegionId
+import com.monsteraltech.skincare.body.domain.BodySide
 import com.monsteraltech.skincare.body.map.BodyMapViewModel.UiState
 import com.monsteraltech.skincare.body.mole.domain.model.MoleListEntry
 import com.monsteraltech.skincare.body.presentation.BodyRegions
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -37,15 +46,37 @@ class BodyMapScreenTest {
 
     private var state by mutableStateOf<UiState>(UiState.Loading)
     private var openZone by mutableStateOf<BodyRegionId?>(null)
+    private var side by mutableStateOf(BodySide.FRONT)
     private val calls = mutableListOf<String>()
 
     @Test fun everyZoneIsDrawnInItsPlaceAndMissedTouchesAreIgnored() {
         assertEquals(BodyRegions.selectable.map { it.id }.toSet(), BodyFigure.zones.map { it.region }.toSet())
-        for (zone in BodyFigure.zones) assertEquals(zone.region, BodyFigure.zoneAt(zone.moon, slop = 0f))
+        for (zone in BodyFigure.zones) assertEquals(zone.region, BodyFigure.zoneAt(zone.center, 0f, BodySide.FRONT))
         // Un toque justo fuera del brazo derecho, que está a la izquierda del dibujo, aún cuenta.
-        assertEquals(BodyRegionId.RIGHT_ARM, BodyFigure.zoneAt(Offset(38f, 263f), slop = 24f))
-        assertNull(BodyFigure.zoneAt(Offset(38f, 263f), slop = 0f))
-        assertNull(BodyFigure.zoneAt(Offset(20f, 60f), slop = 24f))
+        assertEquals(BodyRegionId.RIGHT_ARM, BodyFigure.zoneAt(Offset(38f, 263f), 24f, BodySide.FRONT))
+        assertNull(BodyFigure.zoneAt(Offset(38f, 263f), 0f, BodySide.FRONT))
+        assertNull(BodyFigure.zoneAt(Offset(20f, 60f), 24f, BodySide.FRONT))
+    }
+
+    @Test fun fromBehindArmsAndLegsSwapSidesInTheDrawing() {
+        assertEquals(BodyRegionId.LEFT_ARM, BodyFigure.zoneAt(Offset(68f, 263f), 0f, BodySide.BACK))
+        assertEquals(BodyRegionId.RIGHT_LEG, BodyFigure.zoneAt(Offset(185f, 520f), 0f, BodySide.BACK))
+        assertEquals(BodyRegionId.TORSO, BodyFigure.zoneAt(Offset(150f, 262f), 0f, BodySide.BACK))
+        for (region in BodyRegions.selectable.map { it.id }) for (side in listOf(BodySide.FRONT, BodySide.BACK)) {
+            val center = BodyFigure.zone(region, side)!!.center
+            assertEquals(region, BodyFigure.zoneAt(center, 0f, side))
+            // Ida y vuelta por las coordenadas guardadas, que no dependen del tamaño del dibujo.
+            val stored = BodyFigure.pointAt(center, side)
+            assertTrue((BodyFigure.offsetOf(stored) - center).getDistance() < 0.01f)
+        }
+    }
+
+    @Test fun aMarkOutsideTheAllowedZoneMovesToItsEdgeOrIsIgnored() {
+        val torso = BodyFigure.zone(BodyRegionId.TORSO, BodySide.FRONT)!!
+        val outside = Offset(150f, 140f) // En el cuello, que es de la cabeza.
+        assertTrue(torso.contains(BodyFigure.nearest(outside, 30f, BodyRegionId.TORSO, BodySide.FRONT)!!))
+        assertNull(BodyFigure.nearest(outside, 5f, BodyRegionId.TORSO, BodySide.FRONT))
+        assertEquals(outside, BodyFigure.nearest(outside, 30f, null, BodySide.FRONT))
     }
 
     @Test fun eachZoneIsAButtonThatSaysItsNameCountAndPendingMoles() {
@@ -60,7 +91,7 @@ class BodyMapScreenTest {
         compose.onNodeWithText("Última foto ayer").assertIsDisplayed()
         compose.onNodeWithText("Costado").performClick()
         compose.onNodeWithText("Añadir otro lunar aquí").performClick()
-        assertEquals(listOf("mole:Costado", "add:TORSO"), calls)
+        assertEquals(listOf("mole:Costado", "add:TORSO:FRONT"), calls)
     }
 
     @Test fun reviewOpensTheZoneOfTheMostOverdueMole() {
@@ -69,6 +100,83 @@ class BodyMapScreenTest {
         compose.onNodeWithText("Muslo y Codo").assertIsDisplayed()
         compose.onNodeWithText("Revisar").performClick()
         compose.runOnIdle { assertEquals(BodyRegionId.RIGHT_LEG, openZone) }
+    }
+
+    @Test fun theSelectorAnnouncesPendingMolesOnTheOtherSideAndTurnsTheBody() {
+        show(ready(
+            mole("Escápula", 9, BodyRegionId.TORSO, BodyPoint(BodySide.BACK, 0.4, 0.2)),
+            mole("Ombligo", 1, BodyRegionId.TORSO, BodyPoint(BodySide.FRONT, 0.5, 0.4)),
+            mole("Codo", 2, BodyRegionId.RIGHT_ARM),
+        ))
+        compose.onNodeWithContentDescription("Cuerpo visto por delante, 1 lunar situado").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Delante").assertIsSelected()
+        compose.onNode(hasText("Torso") and hasClickAction()).assertTextContains("1 lunar")
+        compose.onNodeWithContentDescription("Detrás, 1 por revisar").assertIsNotSelected().performClick()
+        compose.onNodeWithContentDescription("Cuerpo visto por detrás, 1 lunar situado").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Detrás").assertIsSelected()
+        compose.onNode(hasText("Torso") and hasClickAction()).assertDoesNotExist()
+        compose.onNode(hasText("Espalda") and hasClickAction()).assertTextContains("1 por revisar")
+        // El que no tiene lado se ve en las dos vistas, y su brazo ha pasado a la derecha del dibujo.
+        val right = compose.onNode(hasText("Brazo derecho") and hasClickAction()).assertTextContains("1 lunar").getBoundsInRoot()
+        val left = compose.onNode(hasText("Brazo izquierdo") and hasClickAction()).getBoundsInRoot()
+        assertTrue(right.left > left.right)
+    }
+
+    @Test fun reviewTurnsToTheSideOfTheMostOverdueMole() {
+        show(ready(mole("Escápula", 9, BodyRegionId.TORSO, BodyPoint(BodySide.BACK, 0.4, 0.2)), mole("Codo", 8, BodyRegionId.LEFT_ARM)))
+        compose.onNodeWithText("Revisar").performClick()
+        compose.runOnIdle { assertEquals(BodyRegionId.TORSO to BodySide.BACK, openZone to side) }
+        compose.onNodeWithText("Escápula").assertIsDisplayed()
+    }
+
+    @Test fun anOpenZoneOffersItsMolesFromTheOtherSide() {
+        show(ready(mole("Escápula", 1, BodyRegionId.TORSO, BodyPoint(BodySide.BACK, 0.4, 0.2))))
+        compose.onNode(hasText("Torso") and hasClickAction()).performClick()
+        compose.onNodeWithText("Escápula").assertDoesNotExist()
+        compose.onNodeWithText("Ver 1 lunar por detrás").performClick()
+        compose.onNodeWithText("Escápula").assertIsDisplayed()
+        compose.onNodeWithText("Añadir otro lunar aquí").performClick()
+        assertEquals(listOf("add:TORSO:BACK"), calls)
+    }
+
+    @Test fun unplacedMolesSayItAndCanBePlacedFromTheirZone() {
+        show(ready(mole("Codo", 3, BodyRegionId.LEFT_ARM), mole("Sien", 1, BodyRegionId.HEAD, BodyPoint(BodySide.FRONT, 0.5, 0.05))))
+        // Solo se dibuja el que tiene punto: al otro no se le inventa un sitio.
+        compose.onNodeWithContentDescription("Cuerpo visto por delante, 1 lunar situado").assertIsDisplayed()
+        compose.onNodeWithText("Situar 1 lunar en el cuerpo").performClick()
+        compose.runOnIdle { assertEquals(BodyRegionId.LEFT_ARM, openZone) }
+        compose.onNodeWithText("1 foto · Sin situar").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Situar Codo en el cuerpo").performClick()
+        assertEquals(listOf("place:Codo"), calls)
+        compose.runOnIdle { openZone = BodyRegionId.HEAD }
+        compose.onNodeWithText("1 foto").assertIsDisplayed()
+        compose.onNodeWithText("Situar").assertDoesNotExist()
+    }
+
+    @Test fun touchingAMoonInAnOpenZoneBringsItsMoleToTheList() {
+        // Lo bastante separados para que cada uno tenga su propia luna.
+        val spots = List(12) {
+            mole("Lunar $it", 12 - it, BodyRegionId.TORSO, BodyPoint(BodySide.FRONT, 0.32 + 0.18 * (it % 3), 0.2 + 0.08 * (it / 3)))
+        }
+        show(ready(*spots.toTypedArray()))
+        compose.runOnIdle { openZone = BodyRegionId.TORSO }
+        compose.onNodeWithText("Lunar 11").assertDoesNotExist()
+        val density = compose.activity.resources.displayMetrics.density
+        // Se busca su luna por la pantalla: el encuadre depende del móvil.
+        val figure = compose.onNodeWithContentDescription("Cuerpo visto por delante, 12 lunares situados")
+        val sheetTop = compose.onNodeWithContentDescription("Volver al cuerpo entero").getBoundsInRoot().top.value * density
+        val area = figure.fetchSemanticsNode().boundsInRoot
+        val visible = Rect(0f, 0f, area.width, sheetTop - area.top - 14 * density)
+        val placement = FigurePlacement.fit(BodyFigure.zone(BodyRegionId.TORSO, BodySide.FRONT)!!.view, visible, 1.7f * density)
+        fun touchMoon() = figure.performTouchInput { click(placement.toScreen(BodyFigure.offsetOf(spots[11].point!!))) }
+        touchMoon()
+        compose.onNodeWithText("Lunar 11").assertIsDisplayed()
+        // Tras bajar por la lista, tocar la misma luna vuelve a subirla.
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Lunar 10"))
+        compose.onNodeWithText("Lunar 11").assertDoesNotExist()
+        touchMoon()
+        compose.onNodeWithText("Lunar 11").assertIsDisplayed()
+        assertEquals(BodyRegionId.TORSO, openZone)
     }
 
     @Test fun backAndTheCloseButtonReturnToTheWholeBody() {
@@ -97,6 +205,12 @@ class BodyMapScreenTest {
         compose.onNodeWithText("Ver 1 lunar sin zona").performClick()
         compose.onNodeWithText("Antiguo").assertIsDisplayed()
         compose.onNodeWithText("Añadir otro lunar aquí").assertDoesNotExist()
+        // Al situarlo recibe la zona del punto que se marque.
+        compose.onNodeWithContentDescription("Situar Antiguo en el cuerpo").performClick()
+        assertEquals(listOf("place:Antiguo"), calls)
+        state = ready(mole("Antiguo", 40, BodyRegionId.LEFT_LEG, BodyPoint(BodySide.FRONT, 0.6, 0.7)))
+        compose.onNodeWithText("Sin zona").assertDoesNotExist()
+        compose.onNodeWithText("1 lunar por revisar").assertIsDisplayed()
     }
 
     @Test fun aFailedReadOffersRetryButAMissingSessionDoesNot() {
@@ -113,7 +227,9 @@ class BodyMapScreenTest {
         leg.performScrollTo().assertTextContains("1 por revisar")
         leg.performClick()
         compose.onNodeWithText("Muslo").assertIsDisplayed()
-        compose.onNode(hasContentDescription("Cuerpo visto de frente")).assertDoesNotExist()
+        compose.onNode(hasContentDescription("Cuerpo visto por delante")).assertDoesNotExist()
+        compose.onNodeWithContentDescription("Situar Muslo en el cuerpo").performScrollTo().performClick()
+        assertEquals(listOf("place:Muslo"), calls)
     }
 
     @Test fun whenLittleTextFitsTheAddButtonIsAtTheEndOfTheListInsteadOfCoveringIt() {
@@ -122,25 +238,27 @@ class BodyMapScreenTest {
         compose.onNodeWithText("Añadir otro lunar aquí").assertDoesNotExist()
         compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Añadir otro lunar aquí"))
         compose.onNodeWithText("Añadir otro lunar aquí").performClick()
-        assertEquals(listOf("add:TORSO"), calls)
+        assertEquals(listOf("add:TORSO:FRONT"), calls)
     }
 
     private fun show(initial: UiState, fontScale: Float = 1f) {
         state = initial
         val actions = BodyMapActions(
-            openZone = { openZone = it },
+            openZone = { region, toSide -> openZone = region; if (toSide != BodySide.UNSPECIFIED) side = toSide },
             zone = ZoneActions(
                 close = { openZone = null },
                 openMole = { calls += "mole:$it" },
-                addMole = { calls += "add:$it" },
+                placeMole = { calls += "place:$it" },
+                addMole = { region, fromSide -> calls += "add:$region:$fromSide" },
                 search = { calls += "search:$it" },
+                showSide = { side = it },
             ),
             retry = { calls += "retry" },
             showDisclaimer = { calls += "disclaimer" },
         )
         compose.setContent {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
-                BodyMapScreen(state, openZone, actions)
+                BodyMapScreen(state, openZone, side, actions)
             }
         }
     }
@@ -148,8 +266,9 @@ class BodyMapScreenTest {
     private fun ready(vararg moles: MappedMole) =
         UiState.Ready(BodyMapSummary(INTERVAL, moles.sortedByDescending { it.daysSincePhoto }))
 
-    private fun mole(title: String, daysAgo: Int, region: BodyRegionId) =
-        MappedMole(MoleListEntry(title, title, "", "", "", "", "", 1, 0, 0, region), daysAgo, INTERVAL)
+    private fun mole(title: String, daysAgo: Int, region: BodyRegionId, point: BodyPoint? = null) =
+        MappedMole(MoleListEntry(title, title, "", "", "", "", "", 1, 0, 0, region,
+            point?.side ?: BodySide.UNSPECIFIED, point?.x, point?.y), daysAgo, INTERVAL)
 
     private companion object { const val INTERVAL = 7 }
 }

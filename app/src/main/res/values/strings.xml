@@ -235,7 +235,31 @@
 
     <!-- Mapa corporal -->
     <string name="map_title">Mi cuerpo</string>
-    <string name="map_figure_description">Cuerpo visto de frente</string>
+    <string name="map_side_front">Delante</string>
+    <string name="map_side_back">Detrás</string>
+    <string name="map_side_due">%1$s, %2$d por revisar</string>
+    <string name="map_figure_front">Cuerpo visto por delante</string>
+    <string name="map_figure_back">Cuerpo visto por detrás</string>
+    <plurals name="map_figure_moles">
+        <item quantity="one">%1$s, %2$d lunar situado</item>
+        <item quantity="other">%1$s, %2$d lunares situados</item>
+    </plurals>
+    <string name="map_back_zone">Espalda</string>
+    <plurals name="map_unplaced">
+        <item quantity="one">Situar %d lunar en el cuerpo</item>
+        <item quantity="other">Situar %d lunares en el cuerpo</item>
+    </plurals>
+    <string name="map_mole_unplaced">%s · Sin situar</string>
+    <string name="map_place">Situar</string>
+    <string name="map_place_mole">Situar %s en el cuerpo</string>
+    <plurals name="map_see_front">
+        <item quantity="one">Ver %d lunar por delante</item>
+        <item quantity="other">Ver %d lunares por delante</item>
+    </plurals>
+    <plurals name="map_see_back">
+        <item quantity="one">Ver %d lunar por detrás</item>
+        <item quantity="other">Ver %d lunares por detrás</item>
+    </plurals>
     <string name="map_unassigned_zone">Sin zona</string>
     <plurals name="map_unassigned">
         <item quantity="one">Ver %d lunar sin zona</item>
@@ -277,7 +301,7 @@
     <string name="map_disclaimer">No sustituye la consulta con un profesional</string>
     <string name="map_close_zone">Volver al cuerpo entero</string>
     <string name="map_search_zone">Buscar en esta zona</string>
-    <string name="map_empty_zone">Aún no sigues ningún lunar aquí. Haz una foto para empezar.</string>
+    <string name="map_empty_zone">Aún no sigues ningún lunar aquí. Haz una foto y márcalo en el cuerpo.</string>
     <string name="map_add_first_here">Añadir un lunar aquí</string>
     <string name="map_add_another_here">Añadir otro lunar aquí</string>
     <string name="map_unnamed_mole">Lunar sin nombre</string>
@@ -291,6 +315,37 @@
         <item quantity="one">%d foto</item>
         <item quantity="other">%d fotos</item>
     </plurals>
+
+    <!-- Márcalo en el cuerpo -->
+    <string name="place_title">Márcalo en el cuerpo</string>
+    <string name="place_text">Toca el punto donde está «%s» y arrastra la marca para ajustarla.</string>
+    <string name="place_text_saved">Lunar guardado. Toca el punto donde está «%s» y arrastra la marca para ajustarla.</string>
+    <string name="place_unmarked_front">Aún sin marcar por delante</string>
+    <string name="place_unmarked_back">Aún sin marcar por detrás</string>
+    <string name="place_not_marked">Sin marcar</string>
+    <string name="place_save">Guardar aquí</string>
+    <string name="place_later">Ahora no</string>
+    <string name="place_remove">Quitar del mapa</string>
+    <string name="place_close">Volver</string>
+    <string name="place_saved">Lunar situado en el cuerpo</string>
+    <string name="place_removed">Lunar quitado del mapa</string>
+    <string name="place_save_error">No se ha podido guardar el sitio. Vuelve a intentarlo.</string>
+    <string name="place_load_error">No se ha podido abrir este lunar</string>
+    <string name="place_center">Marcar el centro</string>
+    <string name="place_up">Subir la marca</string>
+    <string name="place_down">Bajar la marca</string>
+    <string name="place_left">Mover la marca a la izquierda</string>
+    <string name="place_right">Mover la marca a la derecha</string>
+    <string name="place_name">%1$s, %2$s</string>
+    <string name="place_name_wide">%1$s, %2$s, %3$s</string>
+    <string name="place_high">parte alta</string>
+    <string name="place_middle">parte media</string>
+    <string name="place_low">parte baja</string>
+    <string name="place_right_side">lado derecho</string>
+    <string name="place_left_side">lado izquierdo</string>
+    <string name="place_center_line">centro</string>
+    <string name="viewer_place">Situar en el cuerpo</string>
+    <string name="viewer_move">Cambiar su sitio en el cuerpo</string>
 
     <string name="app_logo_description">Logo de la aplicación SkinCare</string>
 
@@ -396,7 +451,6 @@
     <string name="save_validation_login">Por favor, inicia sesión para guardar</string>
     <string name="save_validation_title">Por favor, añade un título</string>
     <string name="save_validation_body_part">Por favor, selecciona una parte del cuerpo</string>
-    <string name="save_success">Análisis guardado correctamente</string>
     <string name="save_associated_success">Análisis asociado al lunar \'%1$s\' correctamente</string>
     <string name="save_error">Error al guardar: %1$s</string>
     <string name="save_as_new_mole">Guardar como nuevo lunar</string>

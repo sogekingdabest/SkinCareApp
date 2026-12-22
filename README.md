@@ -17,7 +17,7 @@ dispositivo, recordatorios y copias manuales cifradas.
   <tr><th>Acceso</th><th>Mapa corporal</th><th>Perfil local</th></tr>
   <tr>
     <td><img src="docs/screenshots/login.png" width="240" alt="Pantalla de acceso"></td>
-    <td><img src="docs/screenshots/body-map.png" width="240" alt="Mapa corporal con una luna en cada zona según los días desde la última foto"></td>
+    <td><img src="docs/screenshots/body-map.png" width="240" alt="Mapa corporal visto por delante, con una luna en el punto de cada lunar según los días desde la última foto"></td>
     <td><img src="docs/screenshots/local-profile.png" width="240" alt="Cuenta con perfil local"></td>
   </tr>
 </table>

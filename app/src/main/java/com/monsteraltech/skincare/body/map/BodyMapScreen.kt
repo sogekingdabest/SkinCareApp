@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -31,6 +32,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -41,6 +43,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -69,6 +72,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import com.monsteraltech.skincare.R
 import com.monsteraltech.skincare.body.domain.BodyRegionId
+import com.monsteraltech.skincare.body.domain.BodySide
 import com.monsteraltech.skincare.body.map.BodyMapViewModel.UiState
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -77,6 +81,9 @@ import kotlinx.coroutines.delay
 private val WIDE_FROM = 600.dp
 private val HEADER = 56.dp
 
+/** Alto de un enlace del panel y de la fila que gana la cabecera cuando el selector no cabe junto al título. */
+private val TOUCH_ROW = 48.dp
+
 /** Alto de la leyenda y el panel con texto de tamaño normal; decide si las etiquetas caben. */
 private val LEGEND_ROOM = 44.dp
 private val PANEL_ROOM = 136.dp
@@ -84,23 +91,27 @@ private val PANEL_ROOM = 136.dp
 private val PANEL_SHAPE = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
 
 internal class BodyMapActions(
-    val openZone: (BodyRegionId) -> Unit,
+    val openZone: (BodyRegionId, BodySide) -> Unit,
     val zone: ZoneActions,
     val retry: () -> Unit,
     val showDisclaimer: () -> Unit,
 )
 
 /**
- * Pantalla principal: el cuerpo entero, qué toca revisar y, al tocar una zona, sus lunares.
+ * Pantalla principal: el cuerpo entero visto desde [side], qué toca revisar y, al tocar una zona,
+ * sus lunares.
  *
  * Tres disposiciones: cuerpo con etiquetas y hoja inferior; lista de zonas cuando el texto o la
  * pantalla no dejan sitio a las etiquetas; y dos columnas en pantallas anchas.
  */
 @Composable
-internal fun BodyMapScreen(state: UiState, openZone: BodyRegionId?, actions: BodyMapActions) = BodyMapTheme {
+internal fun BodyMapScreen(state: UiState, openZone: BodyRegionId?, side: BodySide, actions: BodyMapActions) = BodyMapTheme {
     val summary = (state as? UiState.Ready)?.summary
     // Sin lunares cargados no hay hoja que enseñar, aunque se haya restaurado una zona abierta.
-    val shownZone = openZone.takeIf { summary != null }
+    // Y «Sin zona» desaparece al situar el último lunar que la tenía, porque ya ha recibido una.
+    val shownZone = openZone.takeIf {
+        summary != null && (it != BodyRegionId.UNKNOWN || summary.zone(BodyRegionId.UNKNOWN, side).count > 0)
+    }
 
     // La pestaña oculta sigue en STARTED: solo la visible puede quedarse con el gesto de volver.
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
@@ -114,24 +125,34 @@ internal fun BodyMapScreen(state: UiState, openZone: BodyRegionId?, actions: Bod
         val wide = maxWidth >= WIDE_FROM
         val sideWidth = (maxWidth * 0.45f).coerceIn(300.dp, 420.dp)
         val mapWidth = if (wide) maxWidth - sideWidth else maxWidth
-        val mapHeight = maxHeight - top - bottom - HEADER -
-            if (wide) 0.dp else LEGEND_ROOM + PANEL_ROOM * density.fontScale
+        val header = if (mapWidth >= 120.dp + 236.dp * density.fontScale) HEADER else HEADER + TOUCH_ROW
+        val mapHeight = maxHeight - top - bottom - header -
+            if (wide) 0.dp else LEGEND_ROOM + PANEL_ROOM * density.fontScale + TOUCH_ROW * panelLinks(summary)
         val labels = with(density) {
             mapHeight > 0.dp && labelsFit(mapWidth.toPx(), mapHeight.toPx(), this.density, fontScale)
         }
         when {
-            wide -> WideMap(state, summary, shownZone, actions, labels, sideWidth, top, bottom)
-            labels -> TallMap(state, summary, shownZone, actions, maxHeight * 0.6f, top, bottom)
-            else -> ZoneListMap(state, summary, shownZone, actions, top, bottom)
+            wide -> WideMap(state, summary, shownZone, side, actions, labels, sideWidth, top, bottom)
+            labels -> TallMap(state, summary, shownZone, side, actions, maxHeight * 0.6f, top, bottom)
+            else -> ZoneListMap(state, summary, shownZone, side, actions, top, bottom)
         }
     }
 }
 
+private fun panelLinks(summary: BodyMapSummary?): Int = if (summary == null) 0 else
+    listOf(summary.unplaced.isNotEmpty(), summary.moles.any { it.entry.bodyRegionId == BodyRegionId.UNKNOWN }).count { it }
+
+/** Lunares elegidos al tocar su luna. Se olvidan al cambiar de zona o de lado. */
+@Composable
+private fun rememberHighlight(openZone: BodyRegionId?, side: BodySide): MutableState<Highlight> =
+    remember(openZone, side) { mutableStateOf(Highlight()) }
+
 @Composable
 private fun TallMap(
-    state: UiState, summary: BodyMapSummary?, openZone: BodyRegionId?, actions: BodyMapActions,
+    state: UiState, summary: BodyMapSummary?, openZone: BodyRegionId?, side: BodySide, actions: BodyMapActions,
     maxSheetHeight: Dp, top: Dp, bottom: Dp,
 ) {
+    var highlight by rememberHighlight(openZone, side)
     val density = LocalDensity.current
     var panelHeight by remember { mutableIntStateOf(0) }
     var sheetHeight by remember { mutableIntStateOf(0) }
@@ -141,10 +162,11 @@ private fun TallMap(
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().padding(top = top)) {
-            Header()
+            Header(summary, side, actions)
             BodyMap(
-                summary, openZone, actions.openZone, labels = true,
+                summary, openZone, side, { actions.openZone(it, side) }, labels = true,
                 modifier = Modifier.weight(1f).fillMaxWidth(), bottomInset = covered,
+                highlighted = highlight.moles, onMoles = { highlight = Highlight(it) },
             )
             Column(
                 Modifier
@@ -164,14 +186,17 @@ private fun TallMap(
                 )
             }
         }
-        ZoneSheet(summary, openZone, actions.zone, maxSheetHeight, bottom, { sheetHeight = it }, Modifier.align(Alignment.BottomCenter))
+        ZoneSheet(
+            summary, openZone, side, highlight, actions.zone, maxSheetHeight, bottom, { sheetHeight = it },
+            Modifier.align(Alignment.BottomCenter),
+        )
     }
 }
 
 /** Hoja de la zona abierta. Se cierra con la X, con volver o arrastrándola hacia abajo. */
 @Composable
 private fun ZoneSheet(
-    summary: BodyMapSummary?, openZone: BodyRegionId?, actions: ZoneActions,
+    summary: BodyMapSummary?, openZone: BodyRegionId?, side: BodySide, highlight: Highlight, actions: ZoneActions,
     maxHeight: Dp, bottom: Dp, onHeight: (Int) -> Unit, modifier: Modifier = Modifier,
 ) {
     val colors = LocalBodyMapColors.current
@@ -185,7 +210,7 @@ private fun ZoneSheet(
         openZone != null, modifier,
         enter = slideInVertically(tween(350)) { it }, exit = slideOutVertically(tween(250)) { it },
     ) {
-        val zone = summary?.zone(shown ?: return@AnimatedVisibility) ?: return@AnimatedVisibility
+        val zone = summary?.zone(shown ?: return@AnimatedVisibility, side) ?: return@AnimatedVisibility
         Column(
             Modifier
                 .offset { IntOffset(0, dragged.roundToInt()) }
@@ -206,7 +231,7 @@ private fun ZoneSheet(
                 Modifier.align(Alignment.CenterHorizontally).size(36.dp, 4.dp)
                     .background(colors.handle, RoundedCornerShape(2.dp)),
             )
-            ZoneContent(zone, actions, Modifier.padding(top = 6.dp))
+            ZoneContent(zone, actions, Modifier.padding(top = 6.dp), highlight)
         }
     }
 }
@@ -214,12 +239,13 @@ private fun ZoneSheet(
 /** Con letra grande o poca altura: el cuerpo queda como atajo y las zonas pasan a una lista legible. */
 @Composable
 private fun ZoneListMap(
-    state: UiState, summary: BodyMapSummary?, openZone: BodyRegionId?, actions: BodyMapActions, top: Dp, bottom: Dp,
+    state: UiState, summary: BodyMapSummary?, openZone: BodyRegionId?, side: BodySide, actions: BodyMapActions,
+    top: Dp, bottom: Dp,
 ) {
     val colors = LocalBodyMapColors.current
     if (openZone != null && summary != null) {
         ZoneContent(
-            summary.zone(openZone), actions.zone,
+            summary.zone(openZone, side), actions.zone,
             Modifier.fillMaxSize().background(colors.panel)
                 .padding(start = 20.dp, end = 20.dp, top = top + 12.dp, bottom = bottom + 12.dp),
         )
@@ -227,15 +253,18 @@ private fun ZoneListMap(
     }
     // El margen va por fuera del desplazamiento: la lista no debe pasar bajo la barra de estado.
     Column(Modifier.fillMaxSize().padding(top = top).verticalScroll(rememberScrollState())) {
-        Header()
-        BodyMap(summary, null, actions.openZone, labels = false, modifier = Modifier.fillMaxWidth().height(300.dp))
+        Header(summary, side, actions)
+        BodyMap(
+            summary, null, side, { actions.openZone(it, side) }, labels = false,
+            modifier = Modifier.fillMaxWidth().height(300.dp),
+        )
         Column(
             Modifier.fillMaxWidth().padding(top = 12.dp).background(colors.panel, PANEL_SHAPE)
                 .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = bottom),
         ) {
             ReviewSummary(state, actions)
             if (summary != null && summary.moles.isNotEmpty()) MoonLegend(summary.intervalDays, Modifier.padding(vertical = 12.dp))
-            if (summary != null) ZoneRows(summary, actions.openZone)
+            if (summary != null) ZoneRows(summary, side, actions)
             DisclaimerLink(actions.showDisclaimer)
         }
     }
@@ -243,36 +272,46 @@ private fun ZoneListMap(
 
 @Composable
 private fun WideMap(
-    state: UiState, summary: BodyMapSummary?, openZone: BodyRegionId?, actions: BodyMapActions,
+    state: UiState, summary: BodyMapSummary?, openZone: BodyRegionId?, side: BodySide, actions: BodyMapActions,
     labels: Boolean, sideWidth: Dp, top: Dp, bottom: Dp,
 ) {
+    var highlight by rememberHighlight(openZone, side)
     val colors = LocalBodyMapColors.current
     Row(Modifier.fillMaxSize()) {
         Column(Modifier.weight(1f).padding(top = top, bottom = bottom)) {
-            Header()
-            BodyMap(summary, openZone, actions.openZone, labels, Modifier.weight(1f).fillMaxWidth())
+            Header(summary, side, actions)
+            BodyMap(
+                summary, openZone, side, { actions.openZone(it, side) }, labels, Modifier.weight(1f).fillMaxWidth(),
+                highlighted = highlight.moles, onMoles = { highlight = Highlight(it) },
+            )
         }
-        val side = Modifier
+        val panel = Modifier
             .width(sideWidth).fillMaxHeight()
             .background(colors.panel, RoundedCornerShape(topStart = 28.dp))
             .padding(start = 24.dp, end = 24.dp, top = top + 16.dp, bottom = bottom + 12.dp)
-        if (openZone != null && summary != null) ZoneContent(summary.zone(openZone), actions.zone, side)
-        else Column(side.verticalScroll(rememberScrollState())) {
+        if (openZone != null && summary != null) ZoneContent(summary.zone(openZone, side), actions.zone, panel, highlight)
+        else Column(panel.verticalScroll(rememberScrollState())) {
             ReviewSummary(state, actions)
             if (summary != null && summary.moles.isNotEmpty()) MoonLegend(summary.intervalDays, Modifier.padding(vertical = 12.dp))
-            if (summary != null && !labels) ZoneRows(summary, actions.openZone)
+            if (summary != null && !labels) ZoneRows(summary, side, actions)
             DisclaimerLink(actions.showDisclaimer)
         }
     }
 }
 
+/** Título y lado visible. Si no caben juntos, el selector pasa a la línea siguiente. */
 @Composable
-private fun Header() {
-    Box(Modifier.heightIn(min = HEADER).padding(horizontal = 16.dp, vertical = 8.dp), Alignment.CenterStart) {
+private fun Header(summary: BodyMapSummary?, side: BodySide, actions: BodyMapActions) {
+    FlowRow(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
         Text(
-            stringResource(R.string.map_title), Modifier.semantics { heading() },
+            stringResource(R.string.map_title),
+            Modifier.heightIn(min = TOUCH_ROW).wrapContentHeight().semantics { heading() },
             color = LocalBodyMapColors.current.ink, style = MapType.title,
         )
+        SideSelector(side, actions.zone.showSide, dueAway = summary?.dueAwayFrom(side) ?: 0)
     }
 }
 
@@ -309,7 +348,7 @@ private fun ReviewSummary(state: UiState, actions: BodyMapActions) {
                 due.isNotEmpty() -> {
                     title = pluralStringResource(R.plurals.map_review_title, due.size, due.size)
                     text = dueNames(due)
-                    button = R.string.map_review to { actions.openZone(due.first().entry.bodyRegionId) }
+                    button = R.string.map_review to { due.first().let { actions.openZone(it.entry.bodyRegionId, it.entry.bodySide) } }
                 }
                 next != null -> {
                     title = stringResource(R.string.map_all_reviewed)
@@ -336,11 +375,21 @@ private fun ReviewSummary(state: UiState, actions: BodyMapActions) {
             Button(action, Modifier.heightIn(min = 52.dp)) { Text(stringResource(label), style = MapType.button) }
         }
     }
-    val unassigned = (state as? UiState.Ready)?.summary?.zone(BodyRegionId.UNKNOWN)?.count ?: 0
-    if (unassigned > 0) TextButton({ actions.openZone(BodyRegionId.UNKNOWN) }, Modifier.offset(x = (-12).dp)) {
-        Text(pluralStringResource(R.plurals.map_unassigned, unassigned, unassigned), style = MapType.button)
+    val summary = (state as? UiState.Ready)?.summary ?: return
+    val unplaced = summary.unplaced
+    if (unplaced.isNotEmpty()) PanelLink(pluralStringResource(R.plurals.map_unplaced, unplaced.size, unplaced.size)) {
+        unplaced.first().let { actions.openZone(it.entry.bodyRegionId, it.entry.bodySide) }
+    }
+    val unassigned = summary.moles.filter { it.entry.bodyRegionId == BodyRegionId.UNKNOWN }
+    if (unassigned.isNotEmpty()) PanelLink(pluralStringResource(R.plurals.map_unassigned, unassigned.size, unassigned.size)) {
+        actions.openZone(BodyRegionId.UNKNOWN, unassigned.first().entry.bodySide)
     }
 }
+
+/** Enlace alineado con el texto del panel. */
+@Composable
+internal fun PanelLink(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) =
+    TextButton(onClick, modifier.offset(x = (-12).dp)) { Text(text, style = MapType.button) }
 
 /** «A, B y C», o «A, B y 4 más» si son muchos. Los textos de la app están solo en español. */
 @Composable
@@ -352,18 +401,18 @@ private fun dueNames(due: List<MappedMole>): String {
 }
 
 @Composable
-private fun ZoneRows(summary: BodyMapSummary, onZone: (BodyRegionId) -> Unit) {
+private fun ZoneRows(summary: BodyMapSummary, side: BodySide, actions: BodyMapActions) {
     val colors = LocalBodyMapColors.current
     for (region in ZONE_ORDER) {
-        val zone = summary.zone(region)
+        val zone = summary.zone(region, side)
         HorizontalDivider(color = colors.rule)
         Row(
-            Modifier.fillMaxWidth().clickable(role = Role.Button) { onZone(region) }
+            Modifier.fillMaxWidth().clickable(role = Role.Button) { actions.openZone(region, side) }
                 .heightIn(min = 56.dp).padding(vertical = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
-                Text(stringResource(regionName(region)), color = colors.panelInk, style = MapType.rowTitle)
+                Text(stringResource(regionName(region, side)), color = colors.panelInk, style = MapType.rowTitle)
                 ZoneCounts(zone, colors.panelSoft, colors.panelInk)
             }
             zone.mostOverdue?.let { MoonBadge(it, 32.dp) }
