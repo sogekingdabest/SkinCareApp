@@ -316,6 +316,38 @@
         <item quantity="other">%d fotos</item>
     </plurals>
 
+    <!-- Revisión de los pendientes, lunar a lunar -->
+    <string name="review_title">Revisión</string>
+    <string name="review_leave">Salir de la revisión</string>
+    <string name="review_position">Lunar %1$d de %2$d</string>
+    <string name="review_take_photo">Hacer foto</string>
+    <string name="review_postpone">Dejar para luego</string>
+    <string name="review_resume">Seguir revisando</string>
+    <string name="review_back_to_body">Volver al cuerpo</string>
+    <plurals name="review_done">
+        <item quantity="one">Foto nueva de %2$s.</item>
+        <item quantity="other">%1$d fotos nuevas: %2$s.</item>
+    </plurals>
+    <string name="review_save_and_continue">Guardar y seguir</string>
+
+    <!-- Foto anterior en la cámara y en la comprobación -->
+    <string name="camera_previous_hide">Ocultar</string>
+    <string name="camera_previous_show">Mostrar</string>
+    <string name="camera_previous_hide_description">Ocultar la foto anterior</string>
+    <string name="camera_previous_show_description">Mostrar la foto anterior sobre la cámara</string>
+    <string name="preview_new_photo">Foto nueva</string>
+    <string name="preview_previous_photo">Anterior, %s</string>
+    <string name="preview_repeat">Repetir</string>
+    <string name="preview_use">Usar foto</string>
+    <string name="preview_good">Luz y nitidez correctas</string>
+    <string name="preview_dark">La foto está oscura</string>
+    <string name="preview_bright">La foto tiene demasiada luz</string>
+    <string name="preview_blurry">La foto ha salido borrosa</string>
+    <string name="preview_small">La foto es demasiado pequeña</string>
+    <string name="preview_not_comparable">%s y no se podrá comparar. Mejor repítela.</string>
+    <string name="preview_turn_upright">La anterior es vertical y con esta no se podrá comparar. Mejor repítela en vertical.</string>
+    <string name="preview_turn_sideways">La anterior es horizontal y con esta no se podrá comparar. Mejor repítela en horizontal.</string>
+
     <!-- Márcalo en el cuerpo -->
     <string name="place_title">Márcalo en el cuerpo</string>
     <string name="place_text">Toca el punto donde está «%s» y arrastra la marca para ajustarla.</string>

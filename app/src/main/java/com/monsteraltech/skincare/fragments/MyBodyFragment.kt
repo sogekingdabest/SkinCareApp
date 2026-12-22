@@ -21,6 +21,7 @@ import com.monsteraltech.skincare.body.map.ZoneActions
 import com.monsteraltech.skincare.body.mole.MoleViewerArgs
 import com.monsteraltech.skincare.body.placement.BodyPlacementActivity
 import com.monsteraltech.skincare.body.presentation.BodyRegionContract
+import com.monsteraltech.skincare.body.review.ReviewActivity
 import com.monsteraltech.skincare.camera.CameraActivity
 import com.monsteraltech.skincare.camera.MoleCaptureContract
 import com.monsteraltech.skincare.utils.MedicalDisclaimerHelper
@@ -45,6 +46,7 @@ class MyBodyFragment : Fragment() {
                 search = { startActivity(regionIntent(BodyPartActivity::class.java, it)) },
                 showSide = viewModel::showSide,
             ),
+            review = { startActivity(Intent(requireContext(), ReviewActivity::class.java)) },
             retry = viewModel::retry,
             showDisclaimer = { MedicalDisclaimerHelper(requireContext()).showInformationalDisclaimer(requireActivity()) },
         )

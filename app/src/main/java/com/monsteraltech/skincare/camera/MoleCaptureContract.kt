@@ -10,4 +10,7 @@ object MoleCaptureContract {
 
     /** Lado del cuerpo que se veía al pedir la foto: solo decide por dónde se empieza a situar el lunar. */
     const val EXTRA_BODY_SIDE = "BODY_SIDE"
+
+    /** La foto es un paso de la revisión: al guardarla se vuelve a ella, no a la zona. */
+    const val EXTRA_REVIEW = "REVIEW"
 }

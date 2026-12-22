@@ -38,7 +38,7 @@ class CaptureNavigationTest {
         val draft = drafts.create()
         try {
             draft.file.writeBytes(byteArrayOf(1, 2, 3))
-            val args = CaptureArgs(draft.id, true, BodyRegionId.LEFT_ARM, "m", BodySide.BACK)
+            val args = CaptureArgs(draft.id, true, BodyRegionId.LEFT_ARM, "m", BodySide.BACK, review = true)
             val intent = args.toIntent(context, PreviewActivity::class.java)
             assertFalse(intent.hasExtra("PHOTO_PATH"))
             val saved = Bundle().also(args::save)

@@ -27,12 +27,7 @@ class EvaluateObservationComparabilityUseCase @Inject constructor() {
             return notComparable(baselineFailure, baselineObservationId)
         }
 
-        val currentFailure = validateImage(
-            metrics = current,
-            tooSmall = ObservationComparability.Reason.CURRENT_IMAGE_TOO_SMALL,
-            badLighting = ObservationComparability.Reason.CURRENT_LIGHTING_INSUFFICIENT,
-            blurry = ObservationComparability.Reason.CURRENT_IMAGE_BLURRY
-        )
+        val currentFailure = issueWith(current)
         if (currentFailure != null) {
             return notComparable(currentFailure, baselineObservationId)
         }
@@ -55,6 +50,14 @@ class EvaluateObservationComparabilityUseCase @Inject constructor() {
             currentMetrics = current
         )
     }
+
+    /** Motivo por el que una foto recién hecha no se podría comparar con ninguna otra, o null. */
+    fun issueWith(current: ObservationImageMetrics): ObservationComparability.Reason? = validateImage(
+        metrics = current,
+        tooSmall = ObservationComparability.Reason.CURRENT_IMAGE_TOO_SMALL,
+        badLighting = ObservationComparability.Reason.CURRENT_LIGHTING_INSUFFICIENT,
+        blurry = ObservationComparability.Reason.CURRENT_IMAGE_BLURRY
+    )
 
     private fun validateImage(
         metrics: ObservationImageMetrics,

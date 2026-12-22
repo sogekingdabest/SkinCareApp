@@ -3,7 +3,9 @@ package com.monsteraltech.skincare.camera
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
+import androidx.exifinterface.media.ExifInterface
 import com.monsteraltech.skincare.di.IoDispatcher
+import java.io.IOException
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.currentCoroutineContext
@@ -25,13 +27,10 @@ class FileCapturedPhotoDecoder @Inject constructor(
                 val decoded = BitmapFactory.decodeFile(path) ?: return@withContext null
                 owned = decoded
                 currentCoroutineContext().ensureActive()
-                if (isFrontCamera) {
-                    val mirrored = Bitmap.createBitmap(
-                        decoded, 0, 0, decoded.width, decoded.height,
-                        Matrix().apply { preScale(-1f, 1f) }, true
-                    )
-                    owned = mirrored
-                    if (mirrored !== decoded) decoded.recycle()
+                uprightMatrix(path, isFrontCamera)?.let { matrix ->
+                    val upright = Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, matrix, true)
+                    owned = upright
+                    if (upright !== decoded) decoded.recycle()
                 }
                 currentCoroutineContext().ensureActive()
                 owned
@@ -39,6 +38,22 @@ class FileCapturedPhotoDecoder @Inject constructor(
         } catch (error: Exception) {
             owned?.recycle()
             throw error
+        }
+    }
+
+    /**
+     * Endereza la foto: muchas cámaras la guardan tumbada y solo anotan el giro. La frontal además se
+     * refleja, para que quede como se veía en pantalla. Null si ya está como tiene que estar.
+     */
+    private fun uprightMatrix(path: String, isFrontCamera: Boolean): Matrix? {
+        val exif = try { ExifInterface(path) } catch (_: IOException) { null }
+        val degrees = exif?.rotationDegrees ?: 0
+        val flipped = exif?.isFlipped ?: false
+        if (degrees == 0 && flipped == isFrontCamera) return null
+        return Matrix().apply {
+            if (flipped) postScale(-1f, 1f)
+            postRotate(degrees.toFloat())
+            if (isFrontCamera) postScale(-1f, 1f)
         }
     }
 }

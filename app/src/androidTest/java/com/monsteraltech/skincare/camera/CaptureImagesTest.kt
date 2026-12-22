@@ -9,6 +9,7 @@ import android.graphics.drawable.BitmapDrawable
 import android.widget.ImageView
 import androidx.camera.core.ImageInfo
 import androidx.camera.core.ImageProxy
+import androidx.exifinterface.media.ExifInterface
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -83,6 +84,35 @@ class CaptureImagesTest {
                 assertEquals(2, front.height)
             } finally { back.recycle(); front.recycle() }
         } finally { file.delete() }
+    }
+
+    @Test fun aPhotoStoredLyingDownIsStraightenedBeforeMirroringTheFrontCamera() = runBlocking {
+        // Cuatro cuadrantes: rojo y verde arriba, azul y amarillo abajo, y la nota de girar 90° a la derecha.
+        val stored = Bitmap.createBitmap(64, 32, Bitmap.Config.ARGB_8888)
+        for (y in 0 until 32) for (x in 0 until 64) stored.setPixel(x, y,
+            if (y < 16) { if (x < 32) Color.RED else Color.GREEN } else { if (x < 32) Color.BLUE else Color.YELLOW })
+        val file = File.createTempFile("lying-", ".jpg", context.cacheDir)
+        try {
+            file.outputStream().use { assertTrue(stored.compress(Bitmap.CompressFormat.JPEG, 100, it)) }
+            ExifInterface(file).run {
+                setAttribute(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_ROTATE_90.toString())
+                saveAttributes()
+            }
+            val decoder = FileCapturedPhotoDecoder(Dispatchers.IO)
+            val back = checkNotNull(decoder.decode(file.absolutePath, false))
+            val front = checkNotNull(decoder.decode(file.absolutePath, true))
+            assertEquals(listOf(Color.BLUE, Color.RED, Color.YELLOW, Color.GREEN), quadrants(back))
+            assertEquals(listOf(Color.RED, Color.BLUE, Color.GREEN, Color.YELLOW), quadrants(front))
+        } finally { file.delete(); stored.recycle() }
+    }
+
+    /** Color puro de cada cuadrante de una imagen ya vertical, sin el ruido del JPEG. */
+    private fun quadrants(bitmap: Bitmap): List<Int> {
+        assertEquals(32 to 64, bitmap.width to bitmap.height)
+        fun pure(channel: Int) = if (channel > 127) 255 else 0
+        return listOf(8 to 16, 24 to 16, 8 to 48, 24 to 48).map { (x, y) ->
+            bitmap.getPixel(x, y).let { Color.rgb(pure(Color.red(it)), pure(Color.green(it)), pure(Color.blue(it))) }
+        }
     }
 
     @Test fun missingPhotoReturnsNullOnTheAndroidDecoder() = runBlocking {

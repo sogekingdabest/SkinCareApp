@@ -93,6 +93,8 @@ private val PANEL_SHAPE = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
 internal class BodyMapActions(
     val openZone: (BodyRegionId, BodySide) -> Unit,
     val zone: ZoneActions,
+    /** Empieza la revisión, lunar a lunar, de los pendientes. */
+    val review: () -> Unit,
     val retry: () -> Unit,
     val showDisclaimer: () -> Unit,
 )
@@ -347,8 +349,8 @@ private fun ReviewSummary(state: UiState, actions: BodyMapActions) {
             when {
                 due.isNotEmpty() -> {
                     title = pluralStringResource(R.plurals.map_review_title, due.size, due.size)
-                    text = dueNames(due)
-                    button = R.string.map_review to { due.first().let { actions.openZone(it.entry.bodyRegionId, it.entry.bodySide) } }
+                    text = moleNames(due)
+                    button = R.string.map_review to actions.review
                 }
                 next != null -> {
                     title = stringResource(R.string.map_all_reviewed)
@@ -393,9 +395,9 @@ internal fun PanelLink(text: String, modifier: Modifier = Modifier, onClick: () 
 
 /** «A, B y C», o «A, B y 4 más» si son muchos. Los textos de la app están solo en español. */
 @Composable
-private fun dueNames(due: List<MappedMole>): String {
-    val names = due.take(if (due.size <= 3) 3 else 2).map { moleName(it) }
-    val rest = due.size - names.size
+internal fun moleNames(moles: List<MappedMole>): String {
+    val names = moles.take(if (moles.size <= 3) 3 else 2).map { moleName(it) }
+    val rest = moles.size - names.size
     val parts = if (rest == 0) names else names + stringResource(R.string.map_more_moles, rest)
     return ListFormatter.getInstance(Locale.forLanguageTag("es")).format(parts)
 }

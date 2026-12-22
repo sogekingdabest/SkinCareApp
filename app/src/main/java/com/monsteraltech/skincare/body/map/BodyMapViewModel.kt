@@ -4,7 +4,6 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.monsteraltech.skincare.account.AccountProfileRepository
-import com.monsteraltech.skincare.account.AccountSettings
 import com.monsteraltech.skincare.body.domain.BodyRegionId
 import com.monsteraltech.skincare.body.domain.BodySide
 import com.monsteraltech.skincare.body.mole.domain.model.MoleListQuery
@@ -78,7 +77,7 @@ class BodyMapViewModel @Inject constructor(
         source.value = source.value?.takeIf { it.owner == owner } ?: Source(owner)
         refreshJob?.cancel()
         refreshJob = viewModelScope.launch {
-            val interval = reviewInterval(owner)
+            val interval = account.reviewInterval(owner)
             val zone = ZoneId.systemDefault()
             review.value = Review(LocalDate.now(clock.withZone(zone)), zone, interval)
         }
@@ -114,18 +113,6 @@ class BodyMapViewModel @Inject constructor(
         if (error is CancellationException) throw error
         loadedSource = null
         emit(UiState.Failed(error is SecurityException))
-    }
-
-    /** Sin ajustes legibles se usa el mismo intervalo que tiene un perfil recién creado. */
-    private suspend fun reviewInterval(owner: String): Int {
-        val settings = try {
-            val result = account.getUserSettings()
-            (result.getErrorOrNull()?.exception as? CancellationException)?.let { throw it }
-            result.getDataOrNull()?.takeIf { it.userId == owner }
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) { null }
-        return (settings ?: AccountSettings()).moleCheckupFrequency
     }
 
     private companion object {

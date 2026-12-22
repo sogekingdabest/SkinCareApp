@@ -5,9 +5,12 @@ import com.monsteraltech.skincare.body.domain.BodySide
 import com.monsteraltech.skincare.body.placement.BodyPlacementActivity
 import com.monsteraltech.skincare.body.presentation.BodyRegionContract
 import com.monsteraltech.skincare.body.presentation.BodyRegions
+import com.monsteraltech.skincare.body.review.ReviewActivity
 import android.content.Intent
+import android.graphics.Rect
 import android.os.Bundle
 import android.view.View
+import android.view.ViewGroup
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.viewModels
@@ -15,6 +18,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
+import androidx.core.view.updateLayoutParams
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -63,6 +67,7 @@ class AnalysisResultActivity : AppCompatActivity() {
     private var selectedBodyRegionId: BodyRegionId? = null
     private var overlayShown = false
     private var targetMoleId: String? = null
+    private var inReview = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -72,6 +77,12 @@ class AnalysisResultActivity : AppCompatActivity() {
         setContentView(binding.root)
         binding.root.applySystemBarInsets(padding = InsetEdges.HORIZONTAL)
         binding.toolbar.extendIntoStatusBar()
+        inReview = intent.getBooleanExtra(MoleCaptureContract.EXTRA_REVIEW, false)
+        if (inReview) binding.mainContent.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+            bottomMargin = resources.getDimensionPixelSize(R.dimen.review_save_height) +
+                2 * resources.getDimensionPixelSize(R.dimen.review_save_margin)
+        }
+        binding.reviewBar.applySystemBarInsets(padding = InsetEdges(bottom = true))
         binding.mainContent.scrollAboveSystemBars()
 
         selectedBodyRegionId = BodyRegionContract.read(intent)
@@ -134,6 +145,8 @@ class AnalysisResultActivity : AppCompatActivity() {
             binding.saveButton.setText(R.string.save_follow_up)
             binding.assignToExistingMoleButton.visibility = View.GONE
         }
+        binding.saveButton.isVisible = !inReview
+        binding.reviewSaveButton.setOnClickListener { saveCurrentObservation() }
         binding.historyButton.setOnClickListener { showHistoryDialog() }
         binding.infoButton.setOnClickListener { showABCDEInfo() }
         binding.disclaimerInfoButton.setOnClickListener {
@@ -158,6 +171,13 @@ class AnalysisResultActivity : AppCompatActivity() {
                     viewModel.savedCapture.collect { saved ->
                         if (saved != null && !hasNavigated) {
                             hasNavigated = true
+                            if (inReview) {
+                                // La propia revisión dice por cuál va: un aviso taparía sus botones.
+                                startActivity(ReviewActivity.resumeIntent(this@AnalysisResultActivity))
+                                finish()
+                                captureArgs?.let { drafts.discard(it.captureId) }
+                                return@collect
+                            }
                             navigateBack(saved.regionId)
                             // Encima del destino de siempre: al marcarlo o saltárselo se llega a él. Esa pantalla
                             // ya dice que se ha guardado; un aviso flotante taparía sus botones.
@@ -230,7 +250,11 @@ class AnalysisResultActivity : AppCompatActivity() {
     private fun handleEvent(event: AnalysisResultViewModel.Event) {
         when (event) {
             is AnalysisResultViewModel.Event.ValidationFailed ->
-                Toast.makeText(this, getString(event.messageRes), Toast.LENGTH_SHORT).show()
+                if (event.messageRes == R.string.save_validation_body_part) {
+                    // En su sitio: un aviso flotante taparía el botón de guardar.
+                    binding.bodyPartInputLayout.error = getString(event.messageRes)
+                    binding.bodyPartContainer.post { reveal(binding.bodyPartContainer) }
+                } else Toast.makeText(this, getString(event.messageRes), Toast.LENGTH_SHORT).show()
             is AnalysisResultViewModel.Event.SaveFailed ->
                 Toast.makeText(
                     this,
@@ -252,6 +276,8 @@ class AnalysisResultActivity : AppCompatActivity() {
         binding.saveButton.text = getString(
             if (isSaving) R.string.user_abcde_saving else if (targetMoleId != null) R.string.save_follow_up else R.string.save_as_new_mole
         )
+        binding.reviewSaveButton.isEnabled = canSave
+        binding.reviewSaveButton.setText(if (isSaving) R.string.user_abcde_saving else R.string.review_save_and_continue)
     }
 
     private fun setupBackNavigation() {
@@ -283,12 +309,14 @@ class AnalysisResultActivity : AppCompatActivity() {
     private fun showProcessingOverlay() {
         binding.processingOverlay.visibility = View.VISIBLE
         binding.mainContent.visibility = View.GONE
+        binding.reviewBar.isVisible = false
         progressManager.show()
     }
 
     private fun hideProcessingOverlay() {
         binding.processingOverlay.visibility = View.GONE
         binding.mainContent.visibility = View.VISIBLE
+        binding.reviewBar.isVisible = inReview
         progressManager.hide()
     }
 
@@ -315,6 +343,7 @@ class AnalysisResultActivity : AppCompatActivity() {
             selectedBodyRegionId = region?.id
             selectedBodyPart = region?.let { getString(it.nameRes) }.orEmpty()
             bodyPartColorCode = region?.legacyColor
+            binding.bodyPartInputLayout.error = null
             renderSiteSuggestion()
         }
     }
@@ -360,10 +389,18 @@ class AnalysisResultActivity : AppCompatActivity() {
     private fun recordedContextOrError(): com.monsteraltech.skincare.analysis.model.LesionMetadata? {
         val context = contextViewModel.context()
         if (context == null) {
-            if (contextViewModel.hasValidOwner) binding.captureContext.contextAgeLayout.error = getString(R.string.analysis_profile_invalid_age)
-            else Toast.makeText(this, R.string.save_validation_login, Toast.LENGTH_SHORT).show()
+            if (contextViewModel.hasValidOwner) {
+                binding.captureContext.contextAgeLayout.error = getString(R.string.analysis_profile_invalid_age)
+                binding.captureContext.contextAgeLayout.run { post { reveal(this) } }
+            } else Toast.makeText(this, R.string.save_validation_login, Toast.LENGTH_SHORT).show()
         }
         return context
+    }
+
+    /** El botón fijo de la revisión deja guardar sin bajar: lleva hasta el campo que lo impide. */
+    private fun reveal(field: View) {
+        // El margen inferior del contenido queda detrás de la barra de navegación.
+        field.requestRectangleOnScreen(Rect(0, 0, field.width, field.height + binding.mainContent.paddingBottom))
     }
 
     // --- Valoración ABCDE manual del usuario ---
