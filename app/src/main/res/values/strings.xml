@@ -4,7 +4,7 @@
 
     <!-- Strings para análisis ABCDE -->
     <string name="abcde_info_title">Criterios ABCDE</string>
-    <string name="abcde_info_content">La regla ABCDE evalúa:\n\nA - Asimetría: Si una mitad no coincide con la otra\nB - Bordes: Irregulares, desiguales o poco definidos\nC - Color: Múltiples colores o distribución desigual\nD - Diámetro: Mayor a 6mm (tamaño de un borrador de lápiz)\nE - Evolución: Cambios en tamaño, forma o color\n\nEste análisis combina estos criterios tradicionales con inteligencia artificial para una evaluación más precisa.</string>
+    <string name="abcde_info_content">La regla ABCDE evalúa:\n\nA - Asimetría: Si una mitad no coincide con la otra\nB - Bordes: Irregulares, desiguales o poco definidos\nC - Color: Múltiples colores o distribución desigual\nD - Diámetro: Mayor a 6mm (tamaño de un borrador de lápiz)\nE - Evolución: Cambios en tamaño, forma o color</string>
 
     <string name="save_analysis">Guardar Análisis</string>
     <string name="view_evolution">Ver Evolución</string>
@@ -470,7 +470,7 @@
     <string name="empty_state_no_data_message">No hay información disponible en este momento.</string>
 
     <!-- Strings para valores ABCDE del usuario -->
-    <string name="user_abcde_title">Tus Valores ABCDE</string>
+    <string name="user_abcde_title">Tu valoración ABCDE (opcional)</string>
     <string name="user_abcde_description">Introduce tus propios valores observados:</string>
     <string name="user_abcde_add_button">Añadir</string>
     <string name="user_abcde_hide_button">Ocultar</string>
@@ -531,9 +531,7 @@
     <!-- Disclaimer médico -->
     <string name="medical_disclaimer_title">⚠️ Aviso Importante</string>
     <string name="medical_disclaimer_content">Los resultados obtenidos en los análisis son únicamente informativos y NO sustituyen el criterio clínico de un profesional médico. Esta aplicación utiliza inteligencia artificial como herramienta de apoyo, pero no constituye un diagnóstico médico.\n\nSiempre consulte con un dermatólogo o médico especialista para una evaluación profesional, especialmente si observa cambios en sus lunares o tiene preocupaciones sobre su piel.</string>
-    <string name="medical_disclaimer_short">⚠️ Los resultados obtenidos en los análisis son únicamente informativos y NO sustituyen el criterio clínico de un profesional médico.</string>
     <string name="medical_disclaimer_button_understood">Entendido</string>
-    <string name="medical_disclaimer_button_more_info">Más información</string>
     <string name="medical_disclaimer_first_time_title">Bienvenido a SkinCare AI</string>
     <string name="medical_disclaimer_first_time_message">Antes de comenzar, es importante que entiendas que esta aplicación es una herramienta de apoyo y no reemplaza la consulta médica profesional.</string>
     <string name="medical_disclaimer_button_exit">Salir</string>
@@ -565,8 +563,6 @@
     <string name="backup_import_error">No se pudo restaurar. Comprueba la contraseña y que el archivo no esté dañado.</string>
 
     <string name="analysis_complete_required">Solo se pueden guardar análisis completos.</string>
-    <string name="analysis_partial">Análisis parcial · sin resultado combinado</string>
-    <string name="analysis_partial_guidance">Uno de los componentes no pudo completarse. Se muestran únicamente los datos disponibles. Repite el análisis para obtener un resultado completo y poder guardarlo.</string>
     <string name="analysis_abcde_unavailable">ABCDE no disponible para la comparación.</string>
     <string name="analysis_unavailable">No disponible</string>
     <string name="analysis_ai_values">Puntuación experimental IA: %1$d/100</string>
@@ -592,4 +588,28 @@
     <string name="body_region_left_leg">Pierna izquierda</string>
     <string name="body_region_unknown">Parte desconocida</string>
     <string name="body_region_prompt">Seleccionar parte del cuerpo</string>
+
+    <!-- Resultado del análisis: primero el cambio y qué hacer; las cifras, plegadas -->
+    <string name="result_title">Resultado</string>
+    <string name="result_repeat_photo">Repetir la foto</string>
+    <string name="result_do_not_wait">Si notas síntomas o algo te preocupa, consulta sin esperar a la app.</string>
+    <string name="result_details_title">Detalles técnicos</string>
+    <string name="result_details_intro">Son cálculos automáticos sin validar. No son un diagnóstico ni una probabilidad de melanoma.</string>
+    <string name="result_criteria_info">Qué mide cada criterio</string>
+    <string name="result_section_open">Desplegado</string>
+    <string name="result_section_closed">Plegado</string>
+    <string name="result_incomplete_title">El análisis no ha terminado</string>
+    <string name="result_incomplete_detail">Falta una parte del análisis, así que esta foto no se puede guardar. Repítela para intentarlo de nuevo.</string>
+    <string name="result_failed_title">No se ha podido analizar la foto</string>
+    <string name="result_cancelled_detail">Sin análisis, esta foto no se puede guardar. Puedes repetirla.</string>
+    <string name="result_combined_score">Puntuación combinada</string>
+    <string name="result_ai_score">Puntuación de la IA</string>
+    <string name="result_score_of_100">%1$s/100</string>
+    <string name="result_asymmetry">Asimetría</string>
+    <string name="result_border">Bordes</string>
+    <string name="result_color">Color</string>
+    <string name="result_diameter">Diámetro</string>
+    <string name="result_diameter_not_measured">Falta una referencia física de escala en la foto.</string>
+    <string name="result_evolution">Evolución</string>
+    <string name="result_abcde_total">Total ABCDE</string>
 </resources>

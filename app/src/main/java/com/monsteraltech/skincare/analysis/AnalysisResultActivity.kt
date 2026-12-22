@@ -7,22 +7,29 @@ import com.monsteraltech.skincare.body.presentation.BodyRegionContract
 import com.monsteraltech.skincare.body.presentation.BodyRegions
 import com.monsteraltech.skincare.body.review.ReviewActivity
 import android.content.Intent
+import android.content.res.ColorStateList
+import android.content.res.Configuration
 import android.graphics.Rect
 import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
+import android.widget.LinearLayout
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.viewModels
+import androidx.annotation.StringRes
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.view.isInvisible
+import androidx.core.view.ViewCompat
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import androidx.recyclerview.widget.LinearLayoutManager
+import com.bumptech.glide.Glide
+import com.google.android.material.R as MaterialR
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.color.MaterialColors
 import com.monsteraltech.skincare.utils.InsetEdges
 import com.monsteraltech.skincare.utils.applySystemBarInsets
 import com.monsteraltech.skincare.utils.extendIntoStatusBar
@@ -33,14 +40,18 @@ import com.monsteraltech.skincare.R
 import com.monsteraltech.skincare.body.BodyPartActivity
 import com.monsteraltech.skincare.body.mole.dialog.MoleSelectorDialog
 import com.monsteraltech.skincare.body.mole.model.UserAbcdeInput
-import com.monsteraltech.skincare.body.mole.util.RiskLevelTranslator
+import com.monsteraltech.skincare.body.mole.util.ImageLoadingUtil
 import com.monsteraltech.skincare.camera.MoleCaptureContract
 import com.monsteraltech.skincare.camera.CaptureArgs
 import com.monsteraltech.skincare.camera.CaptureDraftStore
+import com.monsteraltech.skincare.camera.PreviewActivity
 import javax.inject.Inject
 import com.monsteraltech.skincare.databinding.ActivityAnalysisResultEnhancedBinding
+import com.monsteraltech.skincare.databinding.ItemResultDetailBinding
 import com.monsteraltech.skincare.utils.MedicalDisclaimerHelper
 import kotlinx.coroutines.launch
+import java.text.DateFormat
+import java.util.Date
 import java.util.Locale
 
 /**
@@ -59,7 +70,6 @@ class AnalysisResultActivity : AppCompatActivity() {
     private val viewModel: AnalysisResultViewModel by viewModels()
     private val contextViewModel: AnalysisContextViewModel by viewModels()
     private lateinit var binding: ActivityAnalysisResultEnhancedBinding
-    private lateinit var explanationAdapter: ExplanationAdapter
     private lateinit var progressManager: ProgressManager
     private lateinit var disclaimerHelper: MedicalDisclaimerHelper
     private var bodyPartColorCode: String? = null
@@ -68,6 +78,7 @@ class AnalysisResultActivity : AppCompatActivity() {
     private var overlayShown = false
     private var targetMoleId: String? = null
     private var inReview = false
+    private var userInputTouched = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -98,10 +109,11 @@ class AnalysisResultActivity : AppCompatActivity() {
             ?: selectedBodyRegionId
         setupBodyPart()
         setupRecordedContext()
-        if (savedInstanceState?.getBoolean("manualInputVisible") == true) {
-            binding.userInputContainer.isVisible = true
-            binding.toggleUserInputButton.setText(R.string.user_abcde_hide_button)
-        }
+        userInputTouched = savedInstanceState?.getBoolean("userInputTouched") == true
+        setupSection(binding.toggleUserInputButton, binding.userInputContainer,
+            open = savedInstanceState?.getBoolean("manualInputVisible") == true)
+        setupSection(binding.detailsToggle, binding.detailsContainer,
+            open = savedInstanceState?.getBoolean("detailsVisible") == true)
         setupBackNavigation()
         observeViewModel()
 
@@ -119,16 +131,15 @@ class AnalysisResultActivity : AppCompatActivity() {
         captureArgs?.save(outState)
         outState.putString("selectedRegion", selectedBodyRegionId?.value)
         outState.putBoolean("manualInputVisible", binding.userInputContainer.isVisible)
+        outState.putBoolean("userInputTouched", userInputTouched)
+        outState.putBoolean("detailsVisible", binding.detailsContainer.isVisible)
         super.onSaveInstanceState(outState)
     }
 
     private fun setupUI() {
         disclaimerHelper = MedicalDisclaimerHelper(this)
-        explanationAdapter = ExplanationAdapter()
-        binding.explanationsRecyclerView.apply {
-            layoutManager = LinearLayoutManager(this@AnalysisResultActivity)
-            adapter = explanationAdapter
-        }
+        binding.resultPhotos.clipToOutline = true
+        if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) placeSummarySideBySide()
         progressManager = ProgressManager(
             context = this,
             progressBar = binding.processingProgressBar,
@@ -147,13 +158,26 @@ class AnalysisResultActivity : AppCompatActivity() {
         }
         binding.saveButton.isVisible = !inReview
         binding.reviewSaveButton.setOnClickListener { saveCurrentObservation() }
-        binding.historyButton.setOnClickListener { showHistoryDialog() }
+        // La cámara sigue debajo, con el mismo lunar.
+        binding.repeatPhotoButton.setOnClickListener { discardAndFinish() }
         binding.infoButton.setOnClickListener { showABCDEInfo() }
         binding.disclaimerInfoButton.setOnClickListener {
             disclaimerHelper.showInformationalDisclaimer(this)
         }
         setupBodyPartSpinner()
         setupUserInputSection()
+    }
+
+    /** En horizontal las fotos llenarían la pantalla y habría que deslizar para leer el resultado. */
+    private fun placeSummarySideBySide() {
+        binding.summary.orientation = LinearLayout.HORIZONTAL
+        binding.summaryPhotos.updateLayoutParams<LinearLayout.LayoutParams> { width = 0; weight = 1f }
+        binding.summaryText.updateLayoutParams<LinearLayout.LayoutParams> {
+            width = 0
+            weight = 1f
+            topMargin = 0
+            marginStart = resources.getDimensionPixelSize(R.dimen.result_column_gap)
+        }
     }
 
     private fun observeViewModel() {
@@ -165,6 +189,7 @@ class AnalysisResultActivity : AppCompatActivity() {
                         bitmap?.let { binding.resultImageView.setImageBitmap(it) }
                     }
                 }
+                launch { viewModel.baselineObservationState.collect(::renderPreviousPhoto) }
                 launch { viewModel.isSaving.collect { renderSaving(it) } }
                 launch { viewModel.events.collect { handleEvent(it) } }
                 launch {
@@ -192,6 +217,7 @@ class AnalysisResultActivity : AppCompatActivity() {
                 launch {
                     viewModel.targetMole.collect { mole ->
                         if (mole != null) {
+                            binding.toolbar.subtitle = mole.title
                             selectedBodyRegionId = mole.bodyRegionId
                             setupBodyPart()
                             if (!targetHeaderLoaded && savedInstanceStateForForm == null) {
@@ -237,12 +263,12 @@ class AnalysisResultActivity : AppCompatActivity() {
             }
             is AnalysisResultViewModel.AnalysisState.Cancelled -> {
                 hideProcessingOverlay()
-                displayUnavailable(getString(R.string.analysis_cancelled))
+                displayUnavailable(getString(R.string.analysis_cancelled), getString(R.string.result_cancelled_detail))
             }
             is AnalysisResultViewModel.AnalysisState.Failed -> {
                 progressManager.showErrorWithAccessibility(state.message)
                 hideProcessingOverlay()
-                showError("Error en análisis: ${state.message}")
+                showError(state.message)
             }
         }
     }
@@ -273,6 +299,7 @@ class AnalysisResultActivity : AppCompatActivity() {
         val canSave = viewModel.analysisState.value is AnalysisResultViewModel.AnalysisState.Ready && !isSaving
         binding.saveButton.isEnabled = canSave
         binding.assignToExistingMoleButton.isEnabled = canSave
+        binding.repeatPhotoButton.isEnabled = !isSaving
         binding.saveButton.text = getString(
             if (isSaving) R.string.user_abcde_saving else if (targetMoleId != null) R.string.save_follow_up else R.string.save_as_new_mole
         )
@@ -406,13 +433,6 @@ class AnalysisResultActivity : AppCompatActivity() {
     // --- Valoración ABCDE manual del usuario ---
 
     private fun setupUserInputSection() {
-        binding.toggleUserInputButton.setOnClickListener {
-            val isVisible = binding.userInputContainer.visibility == View.VISIBLE
-            binding.userInputContainer.visibility = if (isVisible) View.GONE else View.VISIBLE
-            binding.toggleUserInputButton.text = getString(
-                if (isVisible) R.string.user_abcde_add_button else R.string.user_abcde_hide_button
-            )
-        }
         setupSliderListener(binding.userAsymmetrySlider, binding.userAsymmetryValue, 2.0f)
         setupSliderListener(binding.userBorderSlider, binding.userBorderValue, 8.0f)
         setupSliderListener(binding.userColorSlider, binding.userColorValue, 6.0f)
@@ -429,16 +449,16 @@ class AnalysisResultActivity : AppCompatActivity() {
         evolution = binding.userEvolutionSlider.value
     )
 
-    /** Los valores del usuario solo se guardan si desplegó la sección para introducirlos. */
-    private fun currentUserInputIfVisible(): UserAbcdeInput? =
-        if (binding.userInputContainer.isVisible) currentUserInput() else null
+    /** Solo se guarda lo que el usuario ha puesto: desplegar la sección sin tocar nada no es valorar con ceros. */
+    private fun currentUserInputIfGiven(): UserAbcdeInput? = if (userInputTouched) currentUserInput() else null
 
     private fun setupSliderListener(
         slider: com.google.android.material.slider.Slider,
         valueText: android.widget.TextView,
         maxValue: Float
     ) {
-        slider.addOnChangeListener { _, value, _ ->
+        slider.addOnChangeListener { _, value, fromUser ->
+            if (fromUser) userInputTouched = true
             valueText.text = String.format("%.1f/%.0f", value, maxValue)
             updateUserTotalAndComparison()
         }
@@ -514,109 +534,140 @@ class AnalysisResultActivity : AppCompatActivity() {
     // --- Presentación de resultados ---
 
     private fun displayResults(result: MelanomaAIDetector.CombinedAnalysisResult) {
-        binding.abcdeCard.isVisible = true
-        binding.riskIndicator.isVisible = true
-        val scorePercentage = (result.combinedScore * 100).toInt()
-        binding.combinedScoreText.text = "$scorePercentage%"
-        updateRiskIndicator(result.combinedRiskLevel)
-        binding.recommendationText.text = result.recommendation
-        updateCardColor(result.urgencyLevel)
-        displayABCDEScores(result.abcdeResult)
-        binding.aiProbabilityText.text =
-            ExperimentalScorePresentation.ai(result.aiProbability)
-        explanationAdapter.setExplanations(result.explanations)
-        // El historial de evolución aún es un diálogo provisional; la pantalla
-        // de comparación antes/después lo sustituirá.
-        binding.historyButton.isVisible = false
-        binding.aiTotalScore.text = String.format("%.1f", result.abcdeResult.totalScore)
-        updateUserTotalAndComparison()
+        val evolution = result.abcdeResult.evolution
+        val change = ChangeSummary.of(evolution)
+        showSummary(change.title, change.detail, Advice.of(evolution, result.combinedRiskLevel, result.urgencyLevel),
+            offerRepeat = Advice.isWorthRepeating(evolution))
+        showDetails(scoreOf100(result.combinedScore), scoreOf100(result.aiProbability), result.abcdeResult)
     }
 
+    /** Falta una de las dos partes: se dice lo que se sabe del cambio, pero no se puede guardar. */
     private fun displayPartialResult(result: AnalysisOutcome.Partial) {
-        clearCombinedResult(getString(R.string.analysis_partial))
-        binding.recommendationText.setText(R.string.analysis_partial_guidance)
-        binding.aiProbabilityText.text = when (val ai = result.ai) {
-            is AnalysisSignal.Available -> ExperimentalScorePresentation.ai(ai.value.probability)
-            is AnalysisSignal.Unavailable -> ai.message
+        val evolution = viewModel.evolution
+        if (evolution is EvolutionAssessment.NotRequested) {
+            showSummary(getString(R.string.result_incomplete_title), getString(R.string.result_incomplete_detail),
+                advice = null, offerRepeat = true)
+        } else {
+            val change = ChangeSummary.of(evolution)
+            showSummary(change.title, change.detail,
+                Advice.of(evolution).takeIf { it.step >= NextStep.CONSULT }, offerRepeat = true, incomplete = true)
         }
-        val abcde = (result.abcde as? AnalysisSignal.Available)?.value
-        binding.abcdeCard.isVisible = abcde != null
-        if (abcde != null) displayABCDEScores(abcde)
-        binding.aiTotalScore.text = abcde?.let { String.format(Locale.getDefault(), "%.1f", it.totalScore) } ?: getString(R.string.analysis_unavailable)
-        explanationAdapter.setExplanations(listOfNotNull(
-            (result.ai as? AnalysisSignal.Unavailable)?.message,
-            (result.abcde as? AnalysisSignal.Unavailable)?.message
-        ))
-        updateUserTotalAndComparison()
+        showDetails(
+            combined = getString(R.string.analysis_unavailable),
+            ai = (result.ai as? AnalysisSignal.Available)?.let { scoreOf100(it.value.probability) }
+                ?: getString(R.string.analysis_unavailable),
+            abcde = (result.abcde as? AnalysisSignal.Available)?.value
+        )
     }
 
-    private fun clearCombinedResult(status: String) {
-        binding.combinedScoreText.setText(R.string.analysis_unavailable)
-        binding.riskLevelText.text = status
-        binding.riskLevelText.setTextColor(binding.recommendationText.currentTextColor)
-        binding.riskIndicator.isVisible = false
-        binding.analysisCard.setCardBackgroundColor(com.google.android.material.color.MaterialColors.getColor(binding.analysisCard, com.google.android.material.R.attr.colorSurface))
-        binding.historyButton.isVisible = false
-    }
-
-    private fun displayUnavailable(status: String) {
-        clearCombinedResult(status)
-        binding.abcdeCard.isVisible = false
-        binding.aiProbabilityText.setText(R.string.analysis_unavailable)
+    private fun displayUnavailable(title: String, detail: String) {
+        showSummary(title, detail, advice = null, offerRepeat = true)
+        binding.detailsToggle.isVisible = false
+        binding.detailsContainer.isVisible = false
         binding.aiTotalScore.setText(R.string.analysis_unavailable)
         binding.comparisonText.setText(R.string.analysis_abcde_unavailable)
-        binding.recommendationText.text = status
-        explanationAdapter.setExplanations(emptyList())
     }
 
-    private fun updateRiskIndicator(riskLevel: MelanomaAIDetector.RiskLevel) {
-        val translatedText = RiskLevelTranslator.translateRiskLevel(this, riskLevel.name)
-        val color = getColor(RiskLevelTranslator.getRiskLevelColor(riskLevel.name))
-        binding.riskLevelText.setTextColor(color)
-        binding.riskIndicator.setBackgroundColor(color)
-        binding.riskLevelText.text = "Riesgo: $translatedText"
-    }
-
-    private fun updateCardColor(urgencyLevel: MelanomaAIDetector.UrgencyLevel) {
-        val color = when (urgencyLevel) {
-            MelanomaAIDetector.UrgencyLevel.ROUTINE -> getColor(R.color.card_routine)
-            MelanomaAIDetector.UrgencyLevel.MONITOR -> getColor(R.color.card_monitor)
-            MelanomaAIDetector.UrgencyLevel.CONSULT -> getColor(R.color.card_consult)
-            MelanomaAIDetector.UrgencyLevel.URGENT -> getColor(R.color.card_urgent)
+    private fun showSummary(title: String, detail: String, advice: Advice?, offerRepeat: Boolean, incomplete: Boolean = false) {
+        binding.changeTitle.text = title
+        binding.changeDetail.text = detail
+        binding.incompleteNotice.isVisible = incomplete
+        binding.repeatPhotoButton.isVisible = offerRepeat
+        binding.adviceBox.isVisible = advice != null
+        if (advice == null) return
+        binding.adviceTitle.text = advice.title
+        binding.adviceDetail.text = advice.detail
+        // El color acompaña: lo que hay que hacer lo dicen el texto y el icono.
+        val (container, content) = when (advice.step) {
+            NextStep.KEEP_TRACKING -> MaterialR.attr.colorSurfaceContainerHigh to MaterialR.attr.colorOnSurface
+            NextStep.REPEAT_PHOTO -> MaterialR.attr.colorSecondaryContainer to MaterialR.attr.colorOnSecondaryContainer
+            NextStep.CONSULT, NextStep.CONSULT_SOON -> MaterialR.attr.colorTertiaryContainer to MaterialR.attr.colorOnTertiaryContainer
+            NextStep.CONSULT_NOW -> MaterialR.attr.colorErrorContainer to MaterialR.attr.colorOnErrorContainer
         }
-        binding.analysisCard.setCardBackgroundColor(color)
+        val ink = MaterialColors.getColor(binding.adviceBox, content)
+        binding.adviceBox.backgroundTintList = ColorStateList.valueOf(MaterialColors.getColor(binding.adviceBox, container))
+        binding.adviceTitle.setTextColor(ink)
+        binding.adviceDetail.setTextColor(ink)
+        binding.adviceIcon.imageTintList = ColorStateList.valueOf(ink)
+        binding.adviceIcon.setImageResource(when (advice.step) {
+            NextStep.KEEP_TRACKING -> R.drawable.ic_result_track
+            NextStep.REPEAT_PHOTO -> R.drawable.ic_nav_camera
+            NextStep.CONSULT, NextStep.CONSULT_SOON, NextStep.CONSULT_NOW -> R.drawable.ic_result_appointment
+        })
     }
 
-    private fun displayABCDEScores(abcdeResult: ABCDEAnalyzerOpenCV.ABCDEResult) {
-        binding.asymmetryScore.text = String.format("%.1f/2", abcdeResult.asymmetryScore)
-        binding.asymmetryProgress.setProgress((abcdeResult.asymmetryScore / 2f * 100).toInt(), true)
-        binding.borderScore.text = String.format("%.1f/8", abcdeResult.borderScore)
-        binding.borderProgress.setProgress((abcdeResult.borderScore / 8f * 100).toInt(), true)
-        binding.colorScore.text = String.format("%.1f/6", abcdeResult.colorScore)
-        binding.colorProgress.setProgress((abcdeResult.colorScore / 6f * 100).toInt(), true)
-        val diameterScore = abcdeResult.diameterScore
-        binding.diameterProgress.isInvisible = diameterScore == null
-        if (diameterScore == null) {
-            binding.diameterScore.setText(R.string.analysis_diameter_not_measured)
+    /** La foto con la que se compara, al lado y con el mismo recorte. */
+    private fun renderPreviousPhoto(state: AnalysisResultViewModel.BaselineObservationState) {
+        val previous = (state as? AnalysisResultViewModel.BaselineObservationState.Available)?.observation ?: return
+        val source = ImageLoadingUtil.getImageSource(this, previous.imageReference) ?: return
+        for (photo in listOf(binding.previousImageView, binding.resultImageView)) {
+            photo.scaleX = PreviewActivity.COMPARISON_ZOOM
+            photo.scaleY = PreviewActivity.COMPARISON_ZOOM
+        }
+        val date = DateFormat.getDateInstance(DateFormat.MEDIUM, Locale.forLanguageTag("es-ES"))
+        binding.previousPhotoLabel.text =
+            getString(R.string.preview_previous_photo, date.format(Date(previous.capturedAtEpochMillis)))
+        binding.previousPhoto.isVisible = true
+        binding.photoGap.isVisible = true
+        binding.photoLabels.isVisible = true
+        Glide.with(this).load(source).error(R.drawable.ic_image_error).into(binding.previousImageView)
+    }
+
+    // --- Detalles técnicos ---
+
+    private fun showDetails(combined: String, ai: String, abcde: ABCDEAnalyzerOpenCV.ABCDEResult?) {
+        binding.detailsToggle.isVisible = true
+        binding.detailRows.removeAllViews()
+        addDetail(R.string.result_combined_score, combined)
+        addDetail(R.string.result_ai_score, ai)
+        if (abcde == null) {
+            addDetail(R.string.result_abcde_total, getString(R.string.analysis_unavailable))
         } else {
-            binding.diameterScore.text = String.format("%.1f/5", diameterScore)
-            binding.diameterProgress.setProgress((diameterScore / 5f * 100).toInt(), true)
-        }
-        when (val evolution = abcdeResult.evolution) {
-            is EvolutionAssessment.Measured -> {
-                binding.evolutionLayout.isVisible = true
-                binding.evolutionProgress.isInvisible = false
-                binding.evolutionScore.text = String.format("%.1f/3", evolution.score)
-                binding.evolutionProgress.setProgress((evolution.score / 3f * 100).toInt(), true)
+            val seen = abcde.details
+            addDetail(R.string.result_asymmetry, score(abcde.asymmetryScore, AbcdeScoring.ASYMMETRY_MAX), seen.asymmetryDetails.description)
+            addDetail(R.string.result_border, score(abcde.borderScore, AbcdeScoring.BORDER_MAX), seen.borderDetails.description)
+            addDetail(R.string.result_color, score(abcde.colorScore, AbcdeScoring.COLOR_MAX), seen.colorDetails.description)
+            val diameter = abcde.diameterScore
+            if (diameter == null) addDetail(R.string.result_diameter, getString(R.string.analysis_diameter_not_measured),
+                getString(R.string.result_diameter_not_measured))
+            else addDetail(R.string.result_diameter, score(diameter, AbcdeScoring.DIAMETER_MAX), seen.diameterDetails.description)
+            when (val evolution = abcde.evolution) {
+                is EvolutionAssessment.Measured ->
+                    addDetail(R.string.result_evolution, score(evolution.score, AbcdeScoring.EVOLUTION_MAX), evolution.description)
+                is EvolutionAssessment.Abstained ->
+                    addDetail(R.string.result_evolution, getString(R.string.analysis_evolution_not_comparable))
+                EvolutionAssessment.NotRequested -> Unit
             }
-            is EvolutionAssessment.Abstained -> {
-                binding.evolutionLayout.isVisible = true
-                binding.evolutionProgress.isInvisible = true
-                binding.evolutionScore.setText(R.string.analysis_evolution_not_comparable)
-            }
-            EvolutionAssessment.NotRequested -> binding.evolutionLayout.isVisible = false
+            addDetail(R.string.result_abcde_total, score(abcde.totalScore, AbcdeScoring.BASE_MAX))
         }
-        binding.abcdeTotalScore.text = String.format("Score ABCDE: %.1f", abcdeResult.totalScore)
+        binding.aiTotalScore.text = abcde?.let { decimal(it.totalScore) } ?: getString(R.string.analysis_unavailable)
+        updateUserTotalAndComparison()
+    }
+
+    private fun addDetail(@StringRes label: Int, value: String, note: String? = null) {
+        val row = ItemResultDetailBinding.inflate(layoutInflater, binding.detailRows, true)
+        row.detailLabel.setText(label)
+        row.detailValue.text = value
+        row.detailNote.text = note?.trim()
+        row.detailNote.isVisible = !note.isNullOrBlank()
+    }
+
+    private fun scoreOf100(fraction: Float) = getString(R.string.result_score_of_100, decimal(fraction * 100))
+
+    private fun score(value: Float, max: Float) =
+        "${decimal(value)}/${if (max % 1f == 0f) max.toInt().toString() else decimal(max)}"
+
+    private fun decimal(value: Float) = String.format(Locale.getDefault(), "%.1f", value)
+
+    /** Cabecera que pliega y despliega lo que tiene debajo. */
+    private fun setupSection(toggle: MaterialButton, content: View, open: Boolean) {
+        fun show(open: Boolean) {
+            content.isVisible = open
+            toggle.setIconResource(if (open) R.drawable.ic_result_collapse else R.drawable.ic_result_expand)
+            ViewCompat.setStateDescription(toggle, getString(if (open) R.string.result_section_open else R.string.result_section_closed))
+        }
+        show(open)
+        toggle.setOnClickListener { show(!content.isVisible) }
     }
 
     // --- Guardado y navegación ---
@@ -636,7 +687,7 @@ class AnalysisResultActivity : AppCompatActivity() {
                     bodyPart = selectedBodyPart,
                     bodyPartColorCode = bodyPartColorCode,
                     bodyRegionId = selectedBodyRegionId,
-                    userInput = currentUserInputIfVisible(),
+                    userInput = currentUserInputIfGiven(),
                     recordedContext = recordedContext
                 )
             } else {
@@ -646,7 +697,7 @@ class AnalysisResultActivity : AppCompatActivity() {
                     bodyPart = selectedBodyPart,
                     bodyPartColorCode = bodyPartColorCode,
                     bodyRegionId = selectedBodyRegionId,
-                    userInput = currentUserInputIfVisible(),
+                    userInput = currentUserInputIfGiven(),
                     recordedContext = recordedContext
                 )
             }
@@ -664,7 +715,7 @@ class AnalysisResultActivity : AppCompatActivity() {
                 bodyPart = selectedBodyPart,
                 bodyPartColorCode = bodyPartColorCode,
                 bodyRegionId = selectedBodyRegionId,
-                userInput = currentUserInputIfVisible(),
+                userInput = currentUserInputIfGiven(),
                 recordedContext = recordedContext
             )
             return
@@ -677,7 +728,7 @@ class AnalysisResultActivity : AppCompatActivity() {
             bodyPart = selectedBodyPart,
             bodyPartColorCode = bodyPartColorCode,
             bodyRegionId = selectedBodyRegionId,
-            userInput = currentUserInputIfVisible(),
+            userInput = currentUserInputIfGiven(),
             recordedContext = recordedContext
         )
     }
@@ -695,69 +746,21 @@ class AnalysisResultActivity : AppCompatActivity() {
         finish()
     }
 
-    private fun showHistoryDialog() {
-        AlertDialog.Builder(this)
-            .setTitle("Historial de Evolución")
-            .setMessage("Función en desarrollo. Aquí se mostrará el historial de cambios del lunar.")
-            .setPositiveButton("OK", null)
-            .show()
-    }
-
     private fun showABCDEInfo() {
         AlertDialog.Builder(this)
-            .setTitle("Criterios ABCDE")
-            .setMessage(
-                """
-                La regla ABCDE evalúa:
-                A - Asimetría: Si una mitad no coincide con la otra
-                B - Bordes: Irregulares, desiguales o poco definidos
-                C - Color: Múltiples colores o distribución desigual
-                D - Diámetro: Mayor a 6mm (tamaño de un borrador de lápiz)
-                E - Evolución: Cambios en tamaño, forma o color
-                Este análisis combina estos criterios tradicionales con inteligencia artificial para una evaluación más precisa.
-                """.trimIndent()
-            )
+            .setTitle(R.string.abcde_info_title)
+            .setMessage(R.string.abcde_info_content)
             .setPositiveButton("Entendido", null)
             .show()
     }
 
     private fun showError(message: String) {
-        displayUnavailable(message)
-        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+        displayUnavailable(getString(R.string.result_failed_title), message)
     }
 
     override fun onDestroy() {
         // Detach the drawable before the ViewModel releases its bitmap on final destruction.
         if (::binding.isInitialized) binding.resultImageView.setImageDrawable(null)
         super.onDestroy()
-    }
-}
-
-class ExplanationAdapter : androidx.recyclerview.widget.RecyclerView.Adapter<ExplanationAdapter.ViewHolder>() {
-    private var explanations: List<String> = emptyList()
-
-    @Suppress("NotifyDataSetChanged")
-    fun setExplanations(newExplanations: List<String>) {
-        explanations = newExplanations
-        notifyDataSetChanged()
-    }
-
-    override fun onCreateViewHolder(parent: android.view.ViewGroup, viewType: Int): ViewHolder {
-        val view = android.view.LayoutInflater.from(parent.context)
-            .inflate(R.layout.item_explanation, parent, false)
-        return ViewHolder(view)
-    }
-
-    override fun onBindViewHolder(holder: ViewHolder, position: Int) {
-        holder.bind(explanations[position])
-    }
-
-    override fun getItemCount() = explanations.size
-
-    class ViewHolder(itemView: View) : androidx.recyclerview.widget.RecyclerView.ViewHolder(itemView) {
-        private val textView: android.widget.TextView = itemView.findViewById(R.id.explanationText)
-        fun bind(explanation: String) {
-            textView.text = explanation
-        }
     }
 }

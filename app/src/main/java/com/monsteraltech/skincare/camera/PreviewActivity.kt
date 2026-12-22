@@ -52,7 +52,7 @@ class PreviewActivity : AppCompatActivity() {
         private const val TAG = "PreviewActivity"
 
         /** Al comparar se acerca el centro, que es lo que enmarca el círculo de la cámara. */
-        private const val COMPARISON_ZOOM = 1.5f
+        const val COMPARISON_ZOOM = 1.5f
     }
     private lateinit var binding: ActivityPreviewBinding
     private var photoFile: File? = null

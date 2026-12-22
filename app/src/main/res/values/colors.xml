@@ -63,12 +63,6 @@
     <color name="risk_high">#FF5722</color>
     <color name="risk_very_high">#D32F2F</color>
 
-    <!-- Colores para tarjetas según urgencia -->
-    <color name="card_routine">#FFFFFF</color>
-    <color name="card_monitor">#FFF3E0</color>
-    <color name="card_consult">#FFE0B2</color>
-    <color name="card_urgent">#FFCCBC</color>
-
     <!-- Colores para procesamiento -->
     <color name="processing_overlay_background">#80000000</color>
     <color name="progress_background">#E0E0E0</color>

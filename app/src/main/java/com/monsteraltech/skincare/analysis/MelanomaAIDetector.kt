@@ -87,12 +87,12 @@ class MelanomaAIDetector(private val context: Context) {
         val aiResult = AIInferenceResult(probability, riskLevel, confidence)
         val combinedScore = calculateCombinedScore(aiResult, abcdeResult)
         val combinedRiskLevel = riskLevelForScore(combinedScore)
-        val recommendation = generateRecommendation(combinedRiskLevel, aiResult, abcdeResult)
         val urgencyLevel = determineUrgency(
             combinedRiskLevel,
             abcdeResult,
             probability > AI_THRESHOLD_HIGH
         )
+        val recommendation = Advice.of(abcdeResult.evolution, combinedRiskLevel, urgencyLevel).text
         val explanations = generateExplanations(aiResult, abcdeResult)
         return CombinedAnalysisResult(
             aiProbability = probability,
@@ -204,43 +204,6 @@ class MelanomaAIDetector(private val context: Context) {
             score < 0.6f -> RiskLevel.MEDIUM
             score < 0.8f -> RiskLevel.HIGH
             else -> RiskLevel.VERY_HIGH
-        }
-    }
-
-    private fun generateRecommendation(
-        riskLevel: RiskLevel,
-        aiResult: AIInferenceResult,
-        abcdeResult: ABCDEAnalyzerOpenCV.ABCDEResult
-    ): String {
-        return when (riskLevel) {
-            RiskLevel.VERY_LOW -> {
-                "✅ Aspecto normal. Continúe con autoexámenes regulares cada 3 meses."
-            }
-            RiskLevel.LOW -> {
-                "👀 Lunar de bajo riesgo. Fotografíe mensualmente para detectar cambios."
-            }
-            RiskLevel.MEDIUM -> {
-                buildString {
-                    append("⚠️ Riesgo moderado detectado. ")
-                    if (abcdeResult.evolutionScore?.let { it > 1f } == true) {
-                        append("Se observan cambios respecto a la imagen anterior. ")
-                    }
-                    append("Recomendamos evaluación dermatológica en los próximos 1-2 meses.")
-                }
-            }
-            RiskLevel.HIGH -> {
-                buildString {
-                    append("🔶 Riesgo alto identificado. ")
-                    if (aiResult.confidence > 0.8f) {
-                        append("El análisis de IA muestra características preocupantes. ")
-                    }
-                    append("Consulte con un dermatólogo en las próximas 2-4 semanas.")
-                }
-            }
-            RiskLevel.VERY_HIGH -> {
-                "🔴 Riesgo muy alto. Múltiples características de alarma detectadas. " +
-                        "Solicite cita con dermatólogo lo antes posible (urgente)."
-            }
         }
     }
 

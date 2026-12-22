@@ -115,6 +115,8 @@ class ReviewFlowTest {
         }
         onScreen<AnalysisResultActivity> {
             assertFalse(it.findViewById<View>(R.id.saveButton).isShown)
+            assertEquals("Sin cambios apreciables", it.findViewById<TextView>(R.id.changeTitle).text.toString())
+            assertFalse(it.findViewById<View>(R.id.detailsContainer).isShown)
             it.findViewById<View>(R.id.reviewSaveButton).performClick()
         }
         waitFor("la revisión") { resumed() is ReviewActivity }
