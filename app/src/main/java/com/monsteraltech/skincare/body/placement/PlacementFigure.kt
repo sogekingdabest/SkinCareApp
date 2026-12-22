@@ -130,7 +130,8 @@ internal fun PlacementFigure(
                         Key.DirectionDown -> move(0, 1)
                         Key.DirectionLeft -> move(-1, 0)
                         Key.DirectionRight -> move(1, 0)
-                        Key.Enter, Key.Spacebar -> markCenter()
+                        // Con la marca ya puesta la devolvería al centro, y se perdería el ajuste.
+                        Key.Enter, Key.Spacebar -> marked == null && markCenter()
                         else -> false
                     }
                 }

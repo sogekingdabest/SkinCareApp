@@ -506,7 +506,7 @@ class MoleViewerActivity : AppCompatActivity() {
                     MoleCaptureContract.EXTRA_MOLE_ID,
                     args.moleId
                 )
-                putExtra(MoleCaptureContract.EXTRA_BODY_REGION_ID, viewModel.bodyRegionId.value?.value)
+                putExtra(MoleCaptureContract.EXTRA_BODY_REGION_ID, viewModel.mole.value?.bodyRegionId?.value)
             }
         )
     }

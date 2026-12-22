@@ -1,6 +1,7 @@
 package com.monsteraltech.skincare.body.mole.data.local
 
 import androidx.room.withTransaction
+import com.monsteraltech.skincare.body.data.LegacyBodyRegionMapping
 import com.monsteraltech.skincare.body.domain.BodyPoint
 import com.monsteraltech.skincare.body.domain.BodyRegionId
 import com.monsteraltech.skincare.body.domain.BodySide
@@ -72,14 +73,15 @@ class LocalObservationStore @Inject constructor(private val database: SkinCareDa
 
     /**
      * Sitúa el lunar, o lo deja sin situar si [point] es null. No es una observación nueva: no toca
-     * el historial ni la fecha de cambio. [region] solo cuenta para los lunares antiguos sin zona,
-     * que la reciben del punto donde se marcan.
+     * el historial ni la fecha de cambio. [region] solo cuenta para los lunares antiguos sin zona: la
+     * reciben del punto donde se marcan, cambia si se mueven a otra y la pierden al quitarlos del mapa.
      */
     suspend fun place(userId: String, moleId: String, point: BodyPoint?, region: BodyRegionId) = database.withTransaction {
         val mole = dao.getMole(userId, moleId) ?: throw NoSuchElementException("Lunar no encontrado")
-        val unknown = BodyRegionId.UNKNOWN.value
+        val own = LegacyBodyRegionMapping.ownRegion(BodyRegionId.fromValue(mole.bodyRegionId) ?: BodyRegionId.UNKNOWN,
+            placed = mole.bodyPointX != null, color = mole.bodyPartColorCode, label = mole.bodyPart)
         dao.upsertMole(mole.copy(
-            bodyRegionId = if (point != null && mole.bodyRegionId == unknown) region.value else mole.bodyRegionId,
+            bodyRegionId = (if (own == BodyRegionId.UNKNOWN && point != null) region else own).value,
             bodySide = (point?.side ?: BodySide.UNSPECIFIED).value,
             bodyPointX = point?.x,
             bodyPointY = point?.y

@@ -66,6 +66,9 @@ internal class ZoneActions(
     val showSide: (BodySide) -> Unit,
 )
 
+/** Lunares de la luna tocada. No es data class a propósito: repetir el toque también lleva la lista arriba. */
+internal class Highlight(val moles: Set<String> = emptySet())
+
 /** Con menos alto que este, medido a tamaño de letra normal, un botón fijo casi taparía la lista. */
 private val PINNED_BUTTON_FROM = 440.dp
 
@@ -73,11 +76,11 @@ private val PINNED_BUTTON_FROM = 440.dp
  * Lunares de una zona, los más atrasados primero. El botón para añadir otro queda siempre a la
  * vista, salvo en pantallas bajas o con letra muy grande, donde va al final de la lista.
  *
- * @param highlighted lunares cuya luna se ha tocado en el mapa: pasan arriba, juntos y resaltados.
+ * @param highlight lunares cuya luna se ha tocado en el mapa: pasan arriba, juntos y resaltados.
  */
 @Composable
 internal fun ZoneContent(
-    zone: ZoneSummary, actions: ZoneActions, modifier: Modifier = Modifier, highlighted: Set<String> = emptySet(),
+    zone: ZoneSummary, actions: ZoneActions, modifier: Modifier = Modifier, highlight: Highlight = Highlight(),
 ) {
     val colors = LocalBodyMapColors.current
     val name = stringResource(regionName(zone.region, zone.side))
@@ -109,10 +112,10 @@ internal fun ZoneContent(
             )
         } else {
             val list = rememberLazyListState()
-            val moles = remember(zone.moles, highlighted) { zone.moles.sortedByDescending { it.entry.id in highlighted } }
-            LaunchedEffect(highlighted) { if (highlighted.isNotEmpty()) list.animateScrollToItem(0) }
+            val moles = remember(zone.moles, highlight) { zone.moles.sortedByDescending { it.entry.id in highlight.moles } }
+            LaunchedEffect(highlight) { if (highlight.moles.isNotEmpty()) list.animateScrollToItem(0) }
             LazyColumn(Modifier.weight(1f, fill = false).padding(top = 6.dp), list) {
-                items(moles, key = { it.entry.id }) { mole -> MoleRow(mole, mole.entry.id in highlighted, actions) }
+                items(moles, key = { it.entry.id }) { mole -> MoleRow(mole, mole.entry.id in highlight.moles, actions) }
                 if (canAdd && !pinButton) item { AddMoleButton(zone, actions) }
             }
         }

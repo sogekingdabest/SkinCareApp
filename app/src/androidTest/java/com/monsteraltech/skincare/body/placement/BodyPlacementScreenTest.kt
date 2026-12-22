@@ -1,6 +1,7 @@
 package com.monsteraltech.skincare.body.placement
 
 import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -130,7 +131,31 @@ class BodyPlacementScreenTest {
         figure().performKeyInput { pressKey(Key.Enter) }
         val before = BodyFigure.offsetOf(state.draft!!)
         figure().performKeyInput { pressKey(Key.DirectionDown) }
-        assertTrue(BodyFigure.offsetOf(state.draft!!).y > before.y)
+        val moved = state.draft!!
+        assertTrue(BodyFigure.offsetOf(moved).y > before.y)
+        // Con la marca ya puesta, Intro y espacio no la devuelven al centro.
+        figure().performKeyInput { pressKey(Key.Enter); pressKey(Key.Spacebar) }
+        assertEquals(moved, state.draft)
+    }
+
+    @Test fun goingBackWaitsUntilThePlaceIsSaved() {
+        var left = 0
+        val leaving = object : OnBackPressedCallback(true) { override fun handleOnBackPressed() { left++ } }
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.addCallback(leaving) }
+        show(BodyRegionId.TORSO)
+        fun back(): Int {
+            compose.waitForIdle()
+            compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+            compose.waitForIdle()
+            return left
+        }
+        assertEquals(1, back())
+        compose.runOnIdle { state = state.copy(saving = true) }
+        assertEquals(1, back())
+        compose.runOnIdle { state = state.copy(saving = false, done = true) }
+        assertEquals(1, back())
+        compose.runOnIdle { state = state.copy(done = false, saveFailed = true) }
+        assertEquals(2, back())
     }
 
     @Test fun leavingIsAlwaysPossibleAndAPlacedMoleCanBeTakenOff() {

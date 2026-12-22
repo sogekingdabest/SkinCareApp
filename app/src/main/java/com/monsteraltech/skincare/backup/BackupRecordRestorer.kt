@@ -1,6 +1,7 @@
 package com.monsteraltech.skincare.backup
 
 import com.monsteraltech.skincare.body.data.LegacyBodyRegionMapping
+import com.monsteraltech.skincare.body.domain.BodyRegionId
 import com.monsteraltech.skincare.body.domain.BodySide
 import androidx.room.withTransaction
 import com.monsteraltech.skincare.body.mole.data.local.AnalysisEntity
@@ -114,10 +115,11 @@ class BackupRecordRestorer @Inject constructor(
         ) })
     }
 
-    /** El sitio de la copia solo completa un lunar local de la misma zona que aún está sin situar. */
+    /** El sitio de la copia completa un lunar local que aún está sin situar, si es de la misma zona o no tiene ninguna. */
     private fun MoleEntity.withPlaceFrom(incoming: MoleEntity): MoleEntity {
         val unplaced = bodySide == BodySide.UNSPECIFIED.value && bodyPointX == null && bodyPointY == null
-        return if (unplaced && bodyRegionId == incoming.bodyRegionId) copy(bodySide = incoming.bodySide,
+        val fits = bodyRegionId == incoming.bodyRegionId || bodyRegionId == BodyRegionId.UNKNOWN.value
+        return if (unplaced && fits) copy(bodyRegionId = incoming.bodyRegionId, bodySide = incoming.bodySide,
             bodyPointX = incoming.bodyPointX, bodyPointY = incoming.bodyPointY) else this
     }
 

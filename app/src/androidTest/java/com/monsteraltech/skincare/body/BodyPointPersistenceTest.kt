@@ -39,6 +39,7 @@ class BodyPointPersistenceTest {
     private fun mole(region: BodyRegionId = BodyRegionId.TORSO) = mapper.toEntity(MoleData(id = "m", userId = "owner",
         title = "Lunar", bodyPart = "Etiqueta original", bodyPartColorCode = "#FFFFC90E", bodyRegionId = region,
         aiResult = "result", analysisCount = 1, currentAnalysisId = "first"))
+    private fun moleWithoutAZone() = mole().copy(bodyPartColorCode = "", bodyRegionId = "unknown")
     private fun analysis(id: String) = mapper.toEntity(AnalysisData(id = id, moleId = "m", imageUrl = "$id.jpg"), "owner")
 
     @Test fun versionThreeMigratesKeepingEverythingAndLeavesMolesUnplaced() = runBlocking {
@@ -84,13 +85,36 @@ class BodyPointPersistenceTest {
 
     @Test fun oldMoleWithoutAZoneTakesItFromThePointAndKeepsItsLabel() = withDatabase { db ->
         val store = LocalObservationStore(db)
-        store.create(mole(BodyRegionId.UNKNOWN).copy(bodyRegionId = "unknown"), analysis("first"))
+        store.create(moleWithoutAZone(), analysis("first"))
         store.place("owner", "m", null, BodyRegionId.LEFT_ARM)
         assertEquals("unknown", db.moleDao().getMole("owner", "m")!!.bodyRegionId)
         store.place("owner", "m", BodyPoint(BodySide.BACK, 0.1, 0.4), BodyRegionId.LEFT_ARM)
         val placed = db.moleDao().getMole("owner", "m")!!
         assertEquals("left_arm", placed.bodyRegionId)
         assertEquals("Etiqueta original", placed.bodyPart)
+    }
+
+    @Test fun aZoneTakenFromThePointIsCorrectedWithItAndIsLostWithIt() = withDatabase { db ->
+        val store = LocalObservationStore(db)
+        store.create(moleWithoutAZone(), analysis("first"))
+        suspend fun region() = db.moleDao().getMole("owner", "m")!!.bodyRegionId
+        store.place("owner", "m", BodyPoint(BodySide.BACK, 0.1, 0.4), BodyRegionId.LEFT_ARM)
+        store.append("owner", "m", analysis("second"))
+        store.place("owner", "m", BodyPoint(BodySide.FRONT, 0.5, 0.3), BodyRegionId.TORSO)
+        assertEquals("torso", region())
+        store.place("owner", "m", null, BodyRegionId.TORSO)
+        assertEquals("unknown", region())
+    }
+
+    @Test fun aZoneChosenWhenSavingIsNeverLost() = withDatabase { db ->
+        val store = LocalObservationStore(db)
+        store.create(mole(), analysis("first"))
+        suspend fun region() = db.moleDao().getMole("owner", "m")!!.bodyRegionId
+        store.place("owner", "m", BodyPoint(BodySide.FRONT, 0.5, 0.3), BodyRegionId.TORSO)
+        store.place("owner", "m", BodyPoint(BodySide.BACK, 0.1, 0.4), BodyRegionId.LEFT_ARM)
+        assertEquals("torso", region())
+        store.place("owner", "m", null, BodyRegionId.TORSO)
+        assertEquals("torso", region())
     }
 
     @Test fun anotherOwnerCannotPlaceTheMole() = withDatabase { db ->

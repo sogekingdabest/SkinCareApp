@@ -168,7 +168,13 @@ class BodyMapScreenTest {
         val area = figure.fetchSemanticsNode().boundsInRoot
         val visible = Rect(0f, 0f, area.width, sheetTop - area.top - 14 * density)
         val placement = FigurePlacement.fit(BodyFigure.zone(BodyRegionId.TORSO, BodySide.FRONT)!!.view, visible, 1.7f * density)
-        figure.performTouchInput { click(placement.toScreen(BodyFigure.offsetOf(spots[11].point!!))) }
+        fun touchMoon() = figure.performTouchInput { click(placement.toScreen(BodyFigure.offsetOf(spots[11].point!!))) }
+        touchMoon()
+        compose.onNodeWithText("Lunar 11").assertIsDisplayed()
+        // Tras bajar por la lista, tocar la misma luna vuelve a subirla.
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Lunar 10"))
+        compose.onNodeWithText("Lunar 11").assertDoesNotExist()
+        touchMoon()
         compose.onNodeWithText("Lunar 11").assertIsDisplayed()
         assertEquals(BodyRegionId.TORSO, openZone)
     }

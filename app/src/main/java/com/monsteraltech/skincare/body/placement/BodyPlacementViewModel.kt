@@ -3,6 +3,7 @@ package com.monsteraltech.skincare.body.placement
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.monsteraltech.skincare.body.data.LegacyBodyRegionMapping
 import com.monsteraltech.skincare.body.domain.BodyPoint
 import com.monsteraltech.skincare.body.domain.BodyRegionId
 import com.monsteraltech.skincare.body.domain.BodySide
@@ -29,8 +30,9 @@ class BodyPlacementViewModel @Inject constructor(
     private val saved: SavedStateHandle,
 ) : ViewModel() {
     /**
-     * [region] es UNKNOWN en los lunares antiguos sin zona: entonces la decide el punto. [others]
-     * son los demás lunares situados, para no confundirse entre vecinos.
+     * [region] es UNKNOWN en los lunares antiguos sin zona propia, aunque ya estén situados: la decide
+     * el punto y se pueden mover a otra. [others] son los demás lunares situados, para no confundirse
+     * entre vecinos.
      */
     data class Mole(val title: String, val region: BodyRegionId, val placed: Boolean, val others: List<BodyPoint>)
 
@@ -44,7 +46,10 @@ class BodyPlacementViewModel @Inject constructor(
         val saving: Boolean = false,
         val saveFailed: Boolean = false,
         val done: Boolean = false,
-    )
+    ) {
+        /** Guardando, o ya guardado y a punto de cerrarse. */
+        val busy: Boolean get() = saving || done
+    }
 
     private val moleId: String = saved[MoleCaptureContract.EXTRA_MOLE_ID] ?: ""
     private val _uiState = MutableStateFlow(UiState())
@@ -69,8 +74,9 @@ class BodyPlacementViewModel @Inject constructor(
         val visible = listOf(side(SIDE), draft?.side, entry.bodySide, side(MoleCaptureContract.EXTRA_BODY_SIDE), BodySide.FRONT)
             .first { it != null && it != BodySide.UNSPECIFIED }!!
         _uiState.value = UiState(
-            mole = Mole(entry.title, entry.bodyRegionId, entry.bodyPoint != null,
-                entries.filter { it.id != moleId }.mapNotNull { it.bodyPoint }),
+            mole = Mole(entry.title,
+                LegacyBodyRegionMapping.ownRegion(entry.bodyRegionId, entry.bodyPoint != null, entry.bodyPartColorCode, entry.bodyPart),
+                entry.bodyPoint != null, entries.filter { it.id != moleId }.mapNotNull { it.bodyPoint }),
             side = visible, draft = draft,
             region = if (restored != null) BodyRegionId.fromValue(saved[DRAFT_REGION]) else entry.bodyRegionId,
         )
@@ -84,7 +90,7 @@ class BodyPlacementViewModel @Inject constructor(
     }
 
     fun mark(point: BodyPoint, region: BodyRegionId) {
-        if (_uiState.value.saving) return
+        if (_uiState.value.busy) return
         saved[DRAFT_SIDE] = point.side.value
         saved[DRAFT_X] = point.x
         saved[DRAFT_Y] = point.y
@@ -98,7 +104,7 @@ class BodyPlacementViewModel @Inject constructor(
 
     private fun store(point: BodyPoint?) {
         val state = _uiState.value
-        if (state.mole == null || state.saving || state.done) return
+        if (state.mole == null || state.busy) return
         _uiState.update { it.copy(saving = true, saveFailed = false) }
         viewModelScope.launch {
             val result = repository.placeMole(moleId, point, state.region ?: state.mole.region)

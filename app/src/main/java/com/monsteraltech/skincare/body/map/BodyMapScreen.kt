@@ -144,15 +144,15 @@ private fun panelLinks(summary: BodyMapSummary?): Int = if (summary == null) 0 e
 
 /** Lunares elegidos al tocar su luna. Se olvidan al cambiar de zona o de lado. */
 @Composable
-private fun rememberHighlight(openZone: BodyRegionId?, side: BodySide): MutableState<Set<String>> =
-    remember(openZone, side) { mutableStateOf(emptySet()) }
+private fun rememberHighlight(openZone: BodyRegionId?, side: BodySide): MutableState<Highlight> =
+    remember(openZone, side) { mutableStateOf(Highlight()) }
 
 @Composable
 private fun TallMap(
     state: UiState, summary: BodyMapSummary?, openZone: BodyRegionId?, side: BodySide, actions: BodyMapActions,
     maxSheetHeight: Dp, top: Dp, bottom: Dp,
 ) {
-    var highlighted by rememberHighlight(openZone, side)
+    var highlight by rememberHighlight(openZone, side)
     val density = LocalDensity.current
     var panelHeight by remember { mutableIntStateOf(0) }
     var sheetHeight by remember { mutableIntStateOf(0) }
@@ -166,7 +166,7 @@ private fun TallMap(
             BodyMap(
                 summary, openZone, side, { actions.openZone(it, side) }, labels = true,
                 modifier = Modifier.weight(1f).fillMaxWidth(), bottomInset = covered,
-                highlighted = highlighted, onMoles = { highlighted = it },
+                highlighted = highlight.moles, onMoles = { highlight = Highlight(it) },
             )
             Column(
                 Modifier
@@ -187,7 +187,7 @@ private fun TallMap(
             }
         }
         ZoneSheet(
-            summary, openZone, side, highlighted, actions.zone, maxSheetHeight, bottom, { sheetHeight = it },
+            summary, openZone, side, highlight, actions.zone, maxSheetHeight, bottom, { sheetHeight = it },
             Modifier.align(Alignment.BottomCenter),
         )
     }
@@ -196,7 +196,7 @@ private fun TallMap(
 /** Hoja de la zona abierta. Se cierra con la X, con volver o arrastrándola hacia abajo. */
 @Composable
 private fun ZoneSheet(
-    summary: BodyMapSummary?, openZone: BodyRegionId?, side: BodySide, highlighted: Set<String>, actions: ZoneActions,
+    summary: BodyMapSummary?, openZone: BodyRegionId?, side: BodySide, highlight: Highlight, actions: ZoneActions,
     maxHeight: Dp, bottom: Dp, onHeight: (Int) -> Unit, modifier: Modifier = Modifier,
 ) {
     val colors = LocalBodyMapColors.current
@@ -231,7 +231,7 @@ private fun ZoneSheet(
                 Modifier.align(Alignment.CenterHorizontally).size(36.dp, 4.dp)
                     .background(colors.handle, RoundedCornerShape(2.dp)),
             )
-            ZoneContent(zone, actions, Modifier.padding(top = 6.dp), highlighted)
+            ZoneContent(zone, actions, Modifier.padding(top = 6.dp), highlight)
         }
     }
 }
@@ -275,21 +275,21 @@ private fun WideMap(
     state: UiState, summary: BodyMapSummary?, openZone: BodyRegionId?, side: BodySide, actions: BodyMapActions,
     labels: Boolean, sideWidth: Dp, top: Dp, bottom: Dp,
 ) {
-    var highlighted by rememberHighlight(openZone, side)
+    var highlight by rememberHighlight(openZone, side)
     val colors = LocalBodyMapColors.current
     Row(Modifier.fillMaxSize()) {
         Column(Modifier.weight(1f).padding(top = top, bottom = bottom)) {
             Header(summary, side, actions)
             BodyMap(
                 summary, openZone, side, { actions.openZone(it, side) }, labels, Modifier.weight(1f).fillMaxWidth(),
-                highlighted = highlighted, onMoles = { highlighted = it },
+                highlighted = highlight.moles, onMoles = { highlight = Highlight(it) },
             )
         }
         val panel = Modifier
             .width(sideWidth).fillMaxHeight()
             .background(colors.panel, RoundedCornerShape(topStart = 28.dp))
             .padding(start = 24.dp, end = 24.dp, top = top + 16.dp, bottom = bottom + 12.dp)
-        if (openZone != null && summary != null) ZoneContent(summary.zone(openZone, side), actions.zone, panel, highlighted)
+        if (openZone != null && summary != null) ZoneContent(summary.zone(openZone, side), actions.zone, panel, highlight)
         else Column(panel.verticalScroll(rememberScrollState())) {
             ReviewSummary(state, actions)
             if (summary != null && summary.moles.isNotEmpty()) MoonLegend(summary.intervalDays, Modifier.padding(vertical = 12.dp))

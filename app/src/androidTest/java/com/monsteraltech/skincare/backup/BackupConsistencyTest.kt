@@ -176,8 +176,8 @@ class BackupConsistencyTest {
     @Test fun placeOnTheBodySurvivesTheCopyAndOnlyCompletesUnplacedMoles() = runBlocking {
         val point = BodyPoint(BodySide.BACK, 0.4375, 0.2)
         val dao = database.moleDao()
-        observations.create(mapper.toEntity(MoleData(id = "m", userId = profile.ownerId, bodyRegionId = BodyRegionId.TORSO)),
-            analysis("first", photo("photo")))
+        observations.create(mapper.toEntity(MoleData(id = "m", userId = profile.ownerId, bodyRegionId = BodyRegionId.TORSO,
+            bodyPart = "Torso", bodyPartColorCode = "#FFFFC90E")), analysis("first", photo("photo")))
         observations.place(profile.ownerId, "m", point, BodyRegionId.TORSO)
         val backup = File(root, "placed.skb")
         service().exportTo(Uri.fromFile(backup), password()).getOrThrow()
@@ -195,6 +195,32 @@ class BackupConsistencyTest {
         assertEquals(point, restored())
     }
 
+    @Test fun aNewerCopyGivesItsZoneToAMoleRestoredWithoutOne() = runBlocking {
+        val point = BodyPoint(BodySide.BACK, 0.1, 0.4)
+        val dao = database.moleDao()
+        val old = rawBackup(includePhoto = true, version = 1, label = "Etiqueta antigua", color = "")
+        val placed = File(root, "placed.skb")
+        suspend fun restore(file: File) = service().importFrom(Uri.fromFile(file), password()).getOrThrow()
+        suspend fun mole() = dao.getAllMoles(profile.ownerId).single()
+        profile.owner = "other-phone"
+        restore(old)
+        observations.place(profile.ownerId, mole().id, point, BodyRegionId.LEFT_ARM)
+        service().exportTo(Uri.fromFile(placed), password()).getOrThrow()
+
+        profile.owner = "this-phone"
+        restore(old)
+        assertEquals(BodyRegionId.UNKNOWN.value, mole().bodyRegionId)
+        restore(placed)
+        assertEquals(BodyRegionId.LEFT_ARM.value, mole().bodyRegionId)
+        assertEquals(point, mapper.toModel(mole()).bodyPoint)
+        // Si aquí se corrige el sitio, la zona corregida también manda sobre la copia.
+        val corrected = BodyPoint(BodySide.FRONT, 0.5, 0.3)
+        observations.place(profile.ownerId, mole().id, corrected, BodyRegionId.TORSO)
+        restore(placed)
+        assertEquals(BodyRegionId.TORSO.value, mole().bodyRegionId)
+        assertEquals(corrected, mapper.toModel(mole()).bodyPoint)
+    }
+
     @Test fun realArchivesFromEveryOlderVersionAreRestoredWithoutAPlace() = runBlocking {
         for (version in 1..3) {
             profile.owner = "restored-v$version"
@@ -210,12 +236,14 @@ class BackupConsistencyTest {
     }
 
     /** La copia tal como la escribía cada versión: sin los campos que entonces no existían. */
-    private fun rawBackup(includePhoto: Boolean, version: Int = 2): File {
+    private fun rawBackup(
+        includePhoto: Boolean, version: Int = 2, label: String = "Torso", color: String = "#FFFFC90E"
+    ): File {
         val entry = "images/${"a".repeat(64)}.bin"
         val savedAnalysis = analysis("capture", "original.jpg")
         val mole = mapper.toEntity(MoleData(id = "m", userId = profile.ownerId, analysisCount = 1,
             aiResult = "result", currentAnalysisId = "capture", imageUrl = "original.jpg", bodyRegionId = BodyRegionId.TORSO,
-            bodyPart = "Torso", bodyPartColorCode = "#FFFFC90E"))
+            bodyPart = label, bodyPartColorCode = color))
         val payload = BackupPayload(version, 1000, listOf(mole), if (version == 1) emptyList() else listOf(savedAnalysis),
             if (includePhoto) mapOf("original.jpg" to entry) else emptyMap(), AccountSettings(autoBackup = true))
         return File(root, "raw.skb").also { file -> file.outputStream().use { output ->

@@ -1,5 +1,6 @@
 package com.monsteraltech.skincare.body.placement
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -66,6 +67,8 @@ internal class PlacementActions(
 internal fun BodyPlacementScreen(state: UiState, justSaved: Boolean, actions: PlacementActions) = BodyMapTheme {
     val colors = LocalBodyMapColors.current
     val mole = state.mole
+    // Salir ahora cancelaría el guardado, o lo dejaría hecho sin avisar a la pantalla anterior.
+    BackHandler(enabled = state.busy) {}
     BoxWithConstraints(Modifier.fillMaxSize().background(colors.field)
         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
         val insets = WindowInsets.safeDrawing.asPaddingValues()
@@ -150,12 +153,12 @@ private fun Controls(state: UiState, justSaved: Boolean, actions: PlacementActio
         )
         Button(
             actions.save, Modifier.fillMaxWidth().heightIn(min = 52.dp),
-            enabled = visible != null && !state.saving,
+            enabled = visible != null && !state.busy,
         ) { Text(stringResource(R.string.place_save), style = MapType.button) }
-        if (state.mole?.placed == true) TextButton(actions.remove, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !state.saving) {
+        if (state.mole?.placed == true) TextButton(actions.remove, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !state.busy) {
             Text(stringResource(R.string.place_remove), style = MapType.button)
         }
-        TextButton(actions.leave, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !state.saving) {
+        TextButton(actions.leave, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !state.busy) {
             Text(stringResource(if (justSaved) R.string.place_later else R.string.ui_cancel), style = MapType.button)
         }
     }

@@ -95,6 +95,31 @@ class BodyPlacementViewModelTest {
         assertNull(model.uiState.value.draft)
     }
 
+    @Test fun `a zone that only comes from the point can be corrected and a chosen one cannot`() = runTest(dispatcher) {
+        given(entry("m", region = BodyRegionId.LEFT_ARM, point = point, bodyPart = "Etiqueta antigua"))
+        val mistaken = model(); runCurrent()
+        assertEquals(BodyRegionId.UNKNOWN, mistaken.uiState.value.mole!!.region)
+        assertEquals(BodyRegionId.LEFT_ARM, mistaken.uiState.value.region)
+        mistaken.mark(point, BodyRegionId.TORSO); mistaken.save(); runCurrent()
+        coVerify(exactly = 1) { repository.placeMole("m", point, BodyRegionId.TORSO) }
+
+        given(entry("m", region = BodyRegionId.LEFT_ARM, point = point, bodyPart = "Brazo izquierdo"))
+        val chosen = model(); runCurrent()
+        assertEquals(BodyRegionId.LEFT_ARM, chosen.uiState.value.mole!!.region)
+    }
+
+    @Test fun `it stays busy until it closes so leaving cannot cancel the save`() = runTest(dispatcher) {
+        given(entry("m"))
+        val pending = CompletableDeferred<Result<Unit>>()
+        coEvery { repository.placeMole(any(), any(), any()) } coAnswers { pending.await() }
+        val model = model(); runCurrent()
+        assertFalse(model.uiState.value.busy)
+        model.mark(point, BodyRegionId.TORSO); model.save(); runCurrent()
+        assertTrue(model.uiState.value.busy)
+        pending.complete(Result.success(Unit)); runCurrent()
+        assertTrue(model.uiState.value.busy)
+    }
+
     @Test fun `a failed save keeps the mark and can be tried again`() = runTest(dispatcher) {
         given(entry("m"))
         coEvery { repository.placeMole(any(), any(), any()) } returnsMany
@@ -136,6 +161,6 @@ class BodyPlacementViewModelTest {
     private fun model(vararg extras: Pair<String, Any?>) = model(SavedStateHandle(mapOf("MOLE_ID" to "m", *extras)))
     private fun model(saved: SavedStateHandle) = BodyPlacementViewModel(moles, repository, profile, saved)
 
-    private fun entry(id: String, region: BodyRegionId = BodyRegionId.TORSO, point: BodyPoint? = null) =
-        MoleListEntry(id, id, "", "", "", "", "", 1, 0, 0, region, point?.side ?: BodySide.UNSPECIFIED, point?.x, point?.y)
+    private fun entry(id: String, region: BodyRegionId = BodyRegionId.TORSO, point: BodyPoint? = null, bodyPart: String = "Torso") =
+        MoleListEntry(id, id, "", bodyPart, "", "", "", 1, 0, 0, region, point?.side ?: BodySide.UNSPECIFIED, point?.x, point?.y)
 }

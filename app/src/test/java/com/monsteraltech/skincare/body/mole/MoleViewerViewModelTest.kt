@@ -3,6 +3,7 @@ package com.monsteraltech.skincare.body.mole
 import android.content.Context
 import java.time.Instant
 import com.monsteraltech.skincare.data.identity.ActiveProfile
+import com.monsteraltech.skincare.body.domain.BodyRegionId
 import com.monsteraltech.skincare.body.mole.error.ErrorHandler
 import com.monsteraltech.skincare.body.mole.model.ABCDEScores
 import com.monsteraltech.skincare.body.mole.model.AnalysisData
@@ -89,6 +90,18 @@ class MoleViewerViewModelTest {
         val state = viewModel.uiState.value as MoleViewerViewModel.UiState.Analysis
         assertEquals("capture-3", state.data.id)
         assertEquals(1f, state.data.abcdeScores.evolutionScore)
+    }
+
+    @Test
+    fun `tras situar un lunar sin zona la siguiente foto ya sabe su zona`() = runTest {
+        val placed = currentSnapshot().let { it.copy(mole = it.mole.copy(bodyRegionId = BodyRegionId.LEFT_ARM)) }
+        coEvery { moleRepository.getMoleWithAnalysis(any(), any(), null) } returnsMany
+            listOf(Result.success(currentSnapshot()), Result.success(placed))
+        viewModel.initialize(args(moleId = "mole-1"))
+        val shown = viewModel.uiState.value
+        viewModel.refreshPlace()
+        assertEquals(BodyRegionId.LEFT_ARM, viewModel.mole.value?.bodyRegionId)
+        assertEquals(shown, viewModel.uiState.value)
     }
 
     @Test

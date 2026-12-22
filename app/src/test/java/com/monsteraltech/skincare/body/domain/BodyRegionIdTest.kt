@@ -1,6 +1,7 @@
 package com.monsteraltech.skincare.body.domain
 
 import com.monsteraltech.skincare.body.data.LegacyBodyRegionMapping
+import com.monsteraltech.skincare.body.presentation.BodyRegions
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -26,6 +27,14 @@ class BodyRegionIdTest {
     @Test fun `legacy color has precedence and missing color can recover a known name`() {
         assertEquals(BodyRegionId.RIGHT_ARM, LegacyBodyRegionMapping.resolve(null, "#FFED1C24", "Torso"))
         assertEquals(BodyRegionId.LEFT_LEG, LegacyBodyRegionMapping.resolve(null, "", "  PIERNA   IZQUIERDA "))
+    }
+
+    @Test fun `only a placed mole whose label names no zone takes its zone from the point`() {
+        for (item in BodyRegions.selectable) {
+            assertEquals(item.id, LegacyBodyRegionMapping.ownRegion(item.id, placed = true, item.legacyColor, ""))
+        }
+        assertEquals(BodyRegionId.UNKNOWN, LegacyBodyRegionMapping.ownRegion(BodyRegionId.LEFT_ARM, placed = true, "", "Etiqueta antigua"))
+        assertEquals(BodyRegionId.LEFT_ARM, LegacyBodyRegionMapping.ownRegion(BodyRegionId.LEFT_ARM, placed = false, "", "Etiqueta antigua"))
     }
 
     @Test fun `unsupported legacy records and malformed modern IDs are never guessed`() {
