@@ -7,8 +7,12 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.drawable.BitmapDrawable
 import android.os.Bundle
+import android.view.View
+import android.view.ViewGroup
 import android.widget.ImageView
-import android.widget.TextView
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.core.view.children
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStoreOwner
@@ -16,7 +20,6 @@ import androidx.room.Room
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.monsteraltech.skincare.R
 import com.monsteraltech.skincare.body.mole.data.local.*
 import com.monsteraltech.skincare.body.mole.model.*
 import com.monsteraltech.skincare.body.mole.repository.MoleRepository
@@ -25,14 +28,24 @@ import com.monsteraltech.skincare.data.image.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.time.Instant
 import java.util.UUID
 
 @RunWith(AndroidJUnit4::class)
 class HistoricalViewerNavigationTest {
-    @Test fun historicalHeaderAndImageComeFromTheSelectedStoredObservation() = runBlocking {
+    @get:Rule val compose = createEmptyComposeRule()
+
+    private fun images(view: View): List<ImageView> = when (view) {
+        is ImageView -> listOf(view)
+        is ViewGroup -> view.children.flatMap(::images).toList()
+        else -> emptyList()
+    }
+
+    @Test fun historicalHeaderAndImageComeFromTheSelectedStoredObservation() = runBlocking<Unit> {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val db = Room.inMemoryDatabaseBuilder(context, SkinCareDatabase::class.java).build()
@@ -76,26 +89,24 @@ class HistoricalViewerNavigationTest {
         }
         val application = context.applicationContext as Application
         try {
-            val first = AnalysisData(id = "first", moleId = "m", description = "First observation", imageUrl = photo(Color.BLUE))
+            val first = AnalysisData(id = "first", moleId = "m", createdAt = Instant.parse("2026-11-01T10:00:00Z"), description = "First observation", imageUrl = photo(Color.BLUE))
             store.create(mapper.toEntity(MoleData(id = "m", userId = owner.ownerId, title = "Canonical title")), mapper.toEntity(first, owner.ownerId))
-            store.append(owner.ownerId, "m", mapper.toEntity(first.copy(id = "current", description = "Current observation", imageUrl = photo(Color.RED)), owner.ownerId))
+            store.append(owner.ownerId, "m", mapper.toEntity(first.copy(id = "current", createdAt = Instant.parse("2026-12-01T10:00:00Z"), description = "Current observation", imageUrl = photo(Color.RED)), owner.ownerId))
             application.registerActivityLifecycleCallbacks(callbacks)
             val intent = MoleViewerArgs("m", "first").toIntent(context).putExtra("LUNAR_TITLE", "stale title")
             ActivityScenario.launch<MoleViewerActivity>(intent).use { scenario ->
-                val deadline = System.nanoTime() + 5_000_000_000L
-                var shown = false
-                while (!shown && System.nanoTime() < deadline) {
+                // waitUntil hace avanzar el reloj de Compose: sin él, la imagen no llega a pedirse.
+                compose.waitUntil("La foto antigua, azul, y no la actual, roja", 5_000) {
+                    var shown = false
                     scenario.onActivity { activity ->
-                        val bitmap = (activity.findViewById<ImageView>(R.id.resultImageView).drawable as? BitmapDrawable)?.bitmap
+                        val bitmap = (images(activity.window.decorView).firstOrNull()?.drawable as? BitmapDrawable)?.bitmap
                         shown = bitmap != null && bitmap.getPixel(bitmap.width / 2, bitmap.height / 2) == Color.BLUE
-                        if (shown) {
-                            assertEquals("Canonical title", activity.findViewById<TextView>(R.id.detailTitle).text.toString())
-                            assertEquals("First observation", activity.findViewById<TextView>(R.id.detailDescription).text.toString())
-                        }
                     }
-                    if (!shown) Thread.sleep(25)
+                    shown
                 }
-                assertTrue("The historical blue image must replace the current red image", shown)
+                compose.onNodeWithText("Canonical title").assertExists()
+                compose.onNodeWithText("Tu nota: First observation").assertExists()
+                compose.onNodeWithText("Primera foto").assertExists()
             }
         } finally {
             application.unregisterActivityLifecycleCallbacks(callbacks)

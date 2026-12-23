@@ -101,7 +101,7 @@ class ResultScreenTest {
         withResult(blurry, moleId) { scenario, draft ->
             scenario.awaitTitle("No se ha podido comparar")
             scenario.onActivity {
-                assertTrue(it.text(R.id.changeDetail), it.text(R.id.changeDetail).startsWith("La imagen actual está desenfocada."))
+                assertTrue(it.text(R.id.changeDetail), it.text(R.id.changeDetail).startsWith("La foto nueva está desenfocada."))
                 assertTrue(it.findViewById<View>(R.id.repeatPhotoButton).isShown)
                 it.findViewById<View>(R.id.repeatPhotoButton).performClick()
                 assertTrue(it.isFinishing)

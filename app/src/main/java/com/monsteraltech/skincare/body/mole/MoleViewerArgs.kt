@@ -2,13 +2,16 @@ package com.monsteraltech.skincare.body.mole
 
 import android.content.Context
 import android.content.Intent
+import com.monsteraltech.skincare.body.mole.timeline.MoleTimelineActivity
 
 /** Only identities cross screens. Titles, images and scores always come from Room. */
 data class MoleViewerArgs(val moleId: String, val analysisId: String? = null) {
-    fun toIntent(context: Context, destination: Class<*> = MoleViewerActivity::class.java): Intent =
-        Intent(context, destination).putExtra(EXTRA_MOLE_ID, moleId).apply {
-            analysisId?.let { putExtra(EXTRA_ANALYSIS_ID, it) }
-        }
+    /** Con [analysisId] abre esa foto; sin él, la página del lunar. */
+    fun toIntent(context: Context): Intent =
+        Intent(context, if (analysisId == null) MoleTimelineActivity::class.java else MoleViewerActivity::class.java)
+            .putExtra(EXTRA_MOLE_ID, moleId).apply {
+                analysisId?.let { putExtra(EXTRA_ANALYSIS_ID, it) }
+            }
 
     companion object {
         const val EXTRA_MOLE_ID = "MOLE_ID"

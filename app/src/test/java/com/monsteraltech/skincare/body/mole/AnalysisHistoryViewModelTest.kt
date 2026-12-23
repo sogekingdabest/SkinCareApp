@@ -40,6 +40,19 @@ class AnalysisHistoryViewModelTest {
         model.loadMore(); runCurrent()
         assertEquals(70, (model.uiState.value as AnalysisHistoryViewModel.UiState.Ready).page.analyses.size)
     }
+    @Test fun `ampliar la lista o volver a la pantalla no la vacia`() = runTest(dispatcher) {
+        val states = mutableListOf<AnalysisHistoryViewModel.UiState>()
+        fun watch() = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect(states::add) }
+        val screen = watch(); model.start("m"); runCurrent()
+        states.clear()
+        model.loadMore(); runCurrent()
+        assertEquals(listOf(70), states.map { (it as AnalysisHistoryViewModel.UiState.Ready).page.analyses.size })
+        screen.cancel(); advanceTimeBy(10_000)
+        states.clear()
+        watch(); runCurrent()
+        assertTrue(states.isNotEmpty()); assertTrue(states.all { it is AnalysisHistoryViewModel.UiState.Ready })
+        verify(exactly = 3) { repository.observeHistory(any(), any(), any()) }
+    }
     @Test fun `new observations reach presentation without separate summary and history loads`() = runTest(dispatcher) {
         observe(); model.start("m"); runCurrent()
         data.value = listOf(AnalysisData(id = "new", moleId = "m")); runCurrent()

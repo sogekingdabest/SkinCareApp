@@ -21,6 +21,10 @@ interface MoleDao {
     @Query("SELECT * FROM mole_analyses WHERE id = :analysisId AND moleId = :moleId AND userId = :userId LIMIT 1")
     suspend fun getAnalysis(userId: String, moleId: String, analysisId: String): AnalysisEntity?
 
+    @Query("""SELECT EXISTS(SELECT 1 FROM mole_analyses WHERE moleId = :moleId AND userId = :userId
+        AND createdAtEpochMillis < :epochMillis)""")
+    suspend fun hasAnalysisBefore(userId: String, moleId: String, epochMillis: Long): Boolean
+
     @Query("SELECT * FROM mole_analyses WHERE id = :analysisId AND userId = :userId LIMIT 1")
     suspend fun getOwnedAnalysis(userId: String, analysisId: String): AnalysisEntity?
 

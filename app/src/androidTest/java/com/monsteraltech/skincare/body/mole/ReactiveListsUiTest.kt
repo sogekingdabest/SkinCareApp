@@ -4,7 +4,13 @@ import android.app.Activity
 import android.app.Application
 import android.content.Intent
 import android.os.Bundle
-import android.widget.TextView
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.lifecycle.*
 import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ActivityScenario
@@ -16,16 +22,19 @@ import com.monsteraltech.skincare.body.BodyPartActivity
 import com.monsteraltech.skincare.body.mole.domain.model.*
 import com.monsteraltech.skincare.body.mole.domain.repository.*
 import com.monsteraltech.skincare.body.mole.model.AnalysisData
+import com.monsteraltech.skincare.body.mole.timeline.MoleTimelineActivity
 import com.monsteraltech.skincare.data.identity.ActiveProfile
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import org.junit.Assert.*
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
 
 @RunWith(AndroidJUnit4::class)
 class ReactiveListsUiTest {
+    @get:Rule val compose = createEmptyComposeRule()
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context = instrumentation.targetContext
     private val owner = object : ActiveProfile {
@@ -101,20 +110,20 @@ class ReactiveListsUiTest {
     @Test fun historyScreenShowsTheTotalAndLoadsTheRemainingObservations() {
         val reads = Reads()
         val model = AnalysisHistoryViewModel(reads, owner, SavedStateHandle())
-        val hooks = install(model, AnalysisHistoryViewModel::class.java, MoleAnalysisHistoryActivity::class.java)
+        val hooks = install(model, AnalysisHistoryViewModel::class.java, MoleTimelineActivity::class.java)
         try {
-            ActivityScenario.launch<MoleAnalysisHistoryActivity>(Intent(context, MoleAnalysisHistoryActivity::class.java).putExtra("MOLE_ID", "m")).use { scenario ->
+            ActivityScenario.launch<MoleTimelineActivity>(MoleViewerArgs("m").toIntent(context)).use {
                 runBlocking { withTimeout(5000) { model.uiState.first { it is AnalysisHistoryViewModel.UiState.Ready } } }
-                instrumentation.waitForIdleSync()
-                scenario.onActivity {
-                    assertTrue(it.findViewById<TextView>(R.id.historyTitleText).text.contains("60"))
-                    assertEquals(50, it.findViewById<RecyclerView>(R.id.analysisRecyclerView).adapter!!.itemCount)
-                }
+                val list = compose.onNode(hasScrollToNodeAction())
+                list.performScrollToNode(hasText("60 fotos"))
                 snapshot("reactive_history_paging.png")
-                scenario.onActivity { it.findViewById<MaterialButton>(R.id.loadMoreButton).performClick() }
+                list.performScrollToNode(hasText("Ver más fotos"))
+                assertEquals(50, (model.uiState.value as AnalysisHistoryViewModel.UiState.Ready).page.analyses.size)
+                compose.onNodeWithText("Ver más fotos").performSemanticsAction(SemanticsActions.OnClick)
                 runBlocking { withTimeout(5000) { model.uiState.first { it is AnalysisHistoryViewModel.UiState.Ready && it.page.analyses.size == 60 } } }
-                instrumentation.waitForIdleSync()
-                scenario.onActivity { assertEquals(60, it.findViewById<RecyclerView>(R.id.analysisRecyclerView).adapter!!.itemCount) }
+                // La más antigua solo se llama «primera» cuando ya están todas.
+                list.performScrollToNode(hasText("Primera foto"))
+                compose.onNodeWithText("Ver más fotos").assertDoesNotExist()
                 snapshot("reactive_history.png")
             }
         } finally { unregister(hooks) }

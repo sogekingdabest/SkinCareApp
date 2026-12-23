@@ -35,13 +35,6 @@
     <string name="time_remaining_seconds">segundos restantes</string>
     <string name="time_remaining_minutes">minutos restantes</string>
 
-    <!-- Mensajes de riesgo -->
-    <string name="risk_very_low_message">✅ Aspecto normal. Continúe con autoexámenes regulares cada 3 meses.</string>
-    <string name="risk_low_message">👀 Lunar de bajo riesgo. Fotografíe mensualmente para detectar cambios.</string>
-    <string name="risk_moderate_message">⚠️ Riesgo moderado detectado. Recomendamos evaluación dermatológica en los próximos 1-2 meses.</string>
-    <string name="risk_high_message">🔶 Riesgo alto identificado. Consulte con un dermatólogo en las próximas 2-4 semanas.</string>
-    <string name="risk_very_high_message">🔴 Riesgo muy alto. Múltiples características de alarma detectadas. Solicite cita con dermatólogo lo antes posible (urgente).</string>
-
     <string name="lorem_ipsum">
         Lorem ipsum dolor sit amet, consectetur adipiscing elit. Nam in scelerisque sem. Mauris
         volutpat, dolor id interdum ullamcorper, risus dolor egestas lectus, sit amet mattis purus
@@ -461,8 +454,6 @@
 
     <!-- Retry automático -->
     <string name="retry_attempting">Reintentando... (%1$d/%2$d)</string>
-    <string name="retry_failed_all_attempts">Falló después de %d intentos</string>
-    <string name="retry_success_after_attempts">Éxito después de %d intentos</string>
 
     <!-- Strings para componente de estado vacío -->
     <string name="empty_state_icon_description">Icono de estado vacío</string>
@@ -472,8 +463,6 @@
     <!-- Strings para valores ABCDE del usuario -->
     <string name="user_abcde_title">Tu valoración ABCDE (opcional)</string>
     <string name="user_abcde_description">Introduce tus propios valores observados:</string>
-    <string name="user_abcde_add_button">Añadir</string>
-    <string name="user_abcde_hide_button">Ocultar</string>
     <string name="user_abcde_save">Guardar</string>
     <string name="user_abcde_saving">Guardando…</string>
 
@@ -495,13 +484,6 @@
     <string name="user_abcde_comparison_very_different">Diferencias significativas. Diferencia: %.1f puntos</string>
     <string name="user_abcde_default_message">Ajusta los valores para comparar con el análisis de la IA</string>
     <string name="user_abcde_weights_info">ℹ️ El score se calcula con pesos clínicos: A×1.3 + B×0.1 + C×0.5 + D×0.5</string>
-
-    <!-- Traducciones de niveles de riesgo -->
-    <string name="risk_level_very_low">Muy bajo</string>
-    <string name="risk_level_low">Bajo</string>
-    <string name="risk_level_medium">Medio</string>
-    <string name="risk_level_high">Alto</string>
-    <string name="risk_level_very_high">Muy alto</string>
 
     <!-- Información detallada de criterios ABCDE -->
     <string name="abcde_asymmetry_info_title">A - Asimetría (0-2 puntos)</string>
@@ -538,7 +520,6 @@
     <string name="medical_disclaimer_button_accept">Acepto y Continúo</string>
     <string name="medical_disclaimer_exit_confirmation">¿Estás seguro de que quieres salir? Debes aceptar el aviso médico para usar la aplicación.</string>
 
-    <string name="capture_follow_up">Añadir nueva observación</string>
     <string name="save_follow_up">Guardar nueva observación</string>
 
     <string name="backup_title">Copia de seguridad cifrada</string>
@@ -566,10 +547,6 @@
     <string name="analysis_abcde_unavailable">ABCDE no disponible para la comparación.</string>
     <string name="analysis_unavailable">No disponible</string>
     <string name="analysis_ai_values">Puntuación experimental IA: %1$d/100</string>
-    <plurals name="mole_observation_history">
-        <item quantity="one">Ver historial (%d observación)</item>
-        <item quantity="other">Ver historial (%d observaciones)</item>
-    </plurals>
     <string name="backup_settings_not_restored">Los datos están guardados, pero no se pudieron restaurar los ajustes del perfil.</string>
     <string name="backup_missing_images">La copia no incluía algunas imágenes. Se han conservado las imágenes locales disponibles.</string>
     <string name="backup_existing_data_preserved">Se han conservado los registros y la observación actual que ya tenías.</string>
@@ -579,7 +556,6 @@
     <string name="list_load_more">Cargar más (%1$d de %2$d)</string>
     <string name="list_retry">Reintentar</string>
     <string name="list_load_error">No se pudo cargar la lista</string>
-    <string name="history_summary">Historial de análisis\n(%1$d análisis - Último: %2$s)</string>
     <string name="body_region_head">Cabeza</string>
     <string name="body_region_right_arm">Brazo derecho</string>
     <string name="body_region_torso">Torso</string>
@@ -612,4 +588,57 @@
     <string name="result_diameter_not_measured">Falta una referencia física de escala en la foto.</string>
     <string name="result_evolution">Evolución</string>
     <string name="result_abcde_total">Total ABCDE</string>
+
+    <!-- Página de un lunar: sus dos últimas fotos, qué hacer y todas las demás en el tiempo -->
+    <string name="timeline_back">Volver</string>
+    <string name="timeline_no_date">Fecha desconocida</string>
+    <string name="timeline_photo_from">Foto del %1$s</string>
+    <string name="timeline_photos_from">Las dos últimas fotos: %1$s y %2$s</string>
+    <string name="timeline_open_photo">Ver la foto</string>
+    <string name="timeline_compare">Comparar antes y después</string>
+    <string name="timeline_take_photo">Hacer otra foto</string>
+    <string name="timeline_first_photo">Hacer la primera foto</string>
+    <string name="timeline_empty">Aún no tiene fotos</string>
+    <string name="timeline_empty_text">Haz la primera: será la referencia para ver si cambia.</string>
+    <string name="timeline_note">Tu nota: %1$s</string>
+    <string name="timeline_same_day">El mismo día que la anterior</string>
+    <plurals name="timeline_days_later">
+        <item quantity="one">%1$d día después de la anterior</item>
+        <item quantity="other">%1$d días después de la anterior</item>
+    </plurals>
+    <string name="timeline_load_more">Ver más fotos</string>
+    <string name="timeline_missing">Este lunar ya no está</string>
+
+    <!-- Una foto guardada -->
+    <string name="photo_missing">Esta foto ya no está</string>
+    <string name="photo_compare">Comparar con otra foto</string>
+    <string name="photo_your_total">Tu total ABCDE</string>
+    <string name="photo_app_total">Total ABCDE de la app</string>
+    <string name="photo_values_saved">Valoración guardada</string>
+    <string name="photo_values_not_saved">No se ha podido guardar tu valoración</string>
+    <string name="photo_understood">Entendido</string>
+
+    <!-- Antes y después de un lunar -->
+    <string name="comparison_title">Antes y después</string>
+    <string name="comparison_side_by_side">Juntas</string>
+    <string name="comparison_overlaid">Superpuestas</string>
+    <string name="comparison_before">Antes</string>
+    <string name="comparison_after">Después</string>
+    <string name="comparison_before_from">Antes: foto del %1$s</string>
+    <string name="comparison_after_from">Después: foto del %1$s</string>
+    <string name="comparison_mixed">Mezcla: %1$d %% de la foto de después</string>
+    <string name="comparison_choose">Elegir otra foto</string>
+    <string name="comparison_choose_before">Elige la foto de antes</string>
+    <string name="comparison_choose_after">Elige la foto de después</string>
+    <string name="comparison_cancel">Cancelar</string>
+    <string name="comparison_overlay_description">Fotos superpuestas del %1$s y del %2$s</string>
+    <string name="comparison_switch">Cambiar de foto</string>
+    <string name="comparison_slider">Pasar de la foto de antes a la de después</string>
+    <string name="comparison_overlay_note">Toca la foto para cambiar de una a otra. Para superponerlas se igualan el tamaño y la posición del lunar: si ha crecido, aquí no se ve.</string>
+    <string name="comparison_measuring">Comparando las fotos…</string>
+    <string name="comparison_no_overlay">No se pueden superponer: %1$s.</string>
+    <string name="comparison_from_saved">Es el resultado que se guardó con la foto de después.</string>
+    <string name="comparison_measured_now">Comparación hecha ahora con las fotos guardadas. No cambia tu historial.</string>
+    <string name="comparison_one_photo">Falta otra foto</string>
+    <string name="comparison_one_photo_text">Cuando este lunar tenga dos fotos, aquí podrás compararlas.</string>
 </resources>

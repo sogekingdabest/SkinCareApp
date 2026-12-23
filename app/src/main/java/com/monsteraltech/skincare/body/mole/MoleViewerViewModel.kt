@@ -34,15 +34,12 @@ class MoleViewerViewModel @Inject constructor(
     sealed interface UiState {
         object Loading : UiState
         /** Análisis estructurado listo para pintar. */
-        data class Analysis(val data: AnalysisData, val analysisCount: Int, val mole: MoleData) : UiState
+        data class Analysis(val data: AnalysisData, val analysisCount: Int, val mole: MoleData, val isFirstPhoto: Boolean) : UiState
         object NoAnalysis : UiState
         data class Error(val result: ErrorHandler.ErrorResult) : UiState
     }
 
     sealed interface Event {
-        data class RetryAttempt(val attempt: Int, val maxAttempts: Int) : Event
-        data class RetrySucceeded(val attemptsMade: Int) : Event
-        data class RetriesFailed(val attemptsMade: Int) : Event
         object UserValuesSaved : Event
         object UserValuesSaveFailed : Event
     }
@@ -56,8 +53,6 @@ class MoleViewerViewModel @Inject constructor(
     private val _events = Channel<Event>(Channel.BUFFERED)
     val events: Flow<Event> = _events.receiveAsFlow()
 
-    private val _mole = MutableStateFlow<MoleData?>(null)
-    val mole = _mole.asStateFlow()
     private var args: MoleViewerArgs? = null
     private var isLoading = false
 
@@ -70,15 +65,6 @@ class MoleViewerViewModel @Inject constructor(
 
     fun retry() {
         args?.let { load(it) }
-    }
-
-    /** Tras situar el lunar solo cambia su sitio: no hace falta volver a cargar la observación. */
-    fun refreshPlace() {
-        val moleId = args?.moleId ?: return
-        viewModelScope.launch {
-            val owner = activeProfile.ownerId ?: return@launch
-            moleRepository.getMoleWithAnalysis(owner, moleId, args?.analysisId).onSuccess { _mole.value = it.mole }
-        }
     }
 
     private fun load(args: MoleViewerArgs) {
@@ -107,13 +93,9 @@ class MoleViewerViewModel @Inject constructor(
                 return@launch
             }
 
-            val retryConfig = RetryManager.databaseConfig()
             val retryResult = retryManager.executeWithRetry(
                 operation = "Cargar lunar $moleId",
-                config = retryConfig,
-                onRetryAttempt = { attempt, _ ->
-                    _events.trySend(Event.RetryAttempt(attempt, retryConfig.maxAttempts))
-                }
+                config = RetryManager.databaseConfig()
             ) {
                 moleRepository.getMoleWithAnalysis(userId, moleId, args?.analysisId)
             }
@@ -121,18 +103,11 @@ class MoleViewerViewModel @Inject constructor(
             isLoading = false
             retryResult.result
                 .onSuccess { snapshot ->
-                    _mole.value = snapshot.mole
-                    if (retryResult.attemptsMade > 1) {
-                        _events.trySend(Event.RetrySucceeded(retryResult.attemptsMade))
-                    }
                     _uiState.value = snapshot.analysis?.let {
-                        UiState.Analysis(it, snapshot.mole.analysisCount, snapshot.mole)
+                        UiState.Analysis(it, snapshot.mole.analysisCount, snapshot.mole, snapshot.isFirstPhoto)
                     } ?: UiState.NoAnalysis
                 }
                 .onFailure { exception ->
-                    if (retryResult.attemptsMade > 1) {
-                        _events.trySend(Event.RetriesFailed(retryResult.attemptsMade))
-                    }
                     _uiState.value = UiState.Error(
                         ErrorHandler.handleError(appContext, exception, "Cargar lunar")
                     )

@@ -1,5 +1,6 @@
 package com.monsteraltech.skincare.analysis.comparison
 
+import com.monsteraltech.skincare.body.mole.domain.model.LesionAlignment
 import com.monsteraltech.skincare.body.mole.domain.model.LesionChangeMeasurements
 import com.monsteraltech.skincare.body.mole.domain.model.LesionRegistrationMetrics
 import com.monsteraltech.skincare.body.mole.domain.model.ObservationComparability
@@ -15,6 +16,10 @@ class RegistrationOutcomeTest {
     )
     private val quality = ObservationComparability.Comparable("obs-1", metrics, metrics)
     private val changes = LesionChangeMeasurements("test-change-v1", shapeChange = 0.18, colorChange = 0.12)
+    private val alignment = LesionAlignment(
+        baselineCenterX = 0.5, baselineCenterY = 0.5, currentCenterX = 0.52, currentCenterY = 0.48,
+        scale = 1.03, clockwiseDegrees = 2.0, currentAreaFraction = 0.13
+    )
     private val gate = EvaluateLesionRegistrationUseCase()
 
     private fun registration(iou: Double) = LesionPairRegistrationResult.Registered(
@@ -27,7 +32,8 @@ class RegistrationOutcomeTest {
             appliedRotationDegrees = 2.0,
             alignedMaskIou = iou
         ),
-        changes = changes
+        changes = changes,
+        alignment = alignment
     )
 
     private fun prepared(result: LesionPairRegistrationResult) =
@@ -37,6 +43,7 @@ class RegistrationOutcomeTest {
         val ready = prepared(registration(iou = 0.82)) as PreparedObservationComparison.Ready
         assertEquals(quality, ready.assessment)
         assertEquals(changes, ready.changes)
+        assertEquals(alignment, ready.alignment)
     }
 
     @Test fun `a registration below the gate abstains even though changes were computed`() {

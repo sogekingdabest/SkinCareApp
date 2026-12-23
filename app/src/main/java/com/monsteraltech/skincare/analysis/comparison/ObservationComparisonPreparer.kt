@@ -1,6 +1,7 @@
 package com.monsteraltech.skincare.analysis.comparison
 
 import android.graphics.Bitmap
+import com.monsteraltech.skincare.body.mole.domain.model.LesionAlignment
 import com.monsteraltech.skincare.body.mole.domain.model.LesionChangeMeasurements
 import com.monsteraltech.skincare.body.mole.domain.model.LesionRegistrationMetrics
 import com.monsteraltech.skincare.body.mole.domain.model.MoleObservation
@@ -22,7 +23,8 @@ sealed interface PreparedObservationComparison {
     data class Ready(
         val assessment: ObservationComparability.Comparable,
         val registrationMetrics: LesionRegistrationMetrics,
-        val changes: LesionChangeMeasurements
+        val changes: LesionChangeMeasurements,
+        val alignment: LesionAlignment
     ) : PreparedObservationComparison
 
     data class Abstained(

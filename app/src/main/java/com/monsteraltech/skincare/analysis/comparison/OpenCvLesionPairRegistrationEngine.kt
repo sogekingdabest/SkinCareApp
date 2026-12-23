@@ -1,6 +1,7 @@
 package com.monsteraltech.skincare.analysis.comparison
 
 import android.graphics.Bitmap
+import com.monsteraltech.skincare.body.mole.domain.model.LesionAlignment
 import com.monsteraltech.skincare.body.mole.domain.model.LesionChangeMeasurements
 import com.monsteraltech.skincare.body.mole.domain.model.LesionRegistrationMetrics
 import com.monsteraltech.skincare.di.DefaultDispatcher
@@ -24,6 +25,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.hypot
+import kotlin.math.round
 import kotlin.math.sqrt
 import javax.inject.Inject
 
@@ -92,7 +94,7 @@ class OpenCvLesionPairRegistrationEngine @Inject constructor(
             Imgproc.resize(
                 bgr,
                 resized,
-                Size(PROCESSING_SIDE.toDouble(), PROCESSING_SIDE.toDouble()),
+                processingSize(bitmap.width, bitmap.height),
                 0.0,
                 0.0,
                 Imgproc.INTER_AREA
@@ -102,6 +104,15 @@ class OpenCvLesionPairRegistrationEngine @Inject constructor(
             rgba.release()
             bgr.release()
         }
+    }
+
+    /**
+     * Tantos píxeles como un cuadrado de lado [PROCESSING_SIDE], pero con las proporciones de la foto:
+     * aplastada, el mismo lunar girado tendría otro ángulo y otra forma.
+     */
+    private fun processingSize(width: Int, height: Int): Size {
+        val ratio = sqrt(width.toDouble() / height)
+        return Size(round(PROCESSING_SIDE * ratio), round(PROCESSING_SIDE / ratio))
     }
 
     private fun segment(image: Mat): Segmentation? {
@@ -156,15 +167,16 @@ class OpenCvLesionPairRegistrationEngine @Inject constructor(
         val foreground = Mat()
         val binary = Mat()
         try {
-            val margin = (PROCESSING_SIDE * GRAB_CUT_MARGIN_FRACTION).toInt()
+            val marginX = (image.cols() * GRAB_CUT_MARGIN_FRACTION).toInt()
+            val marginY = (image.rows() * GRAB_CUT_MARGIN_FRACTION).toInt()
             Imgproc.grabCut(
                 image,
                 labels,
                 Rect(
-                    margin,
-                    margin,
-                    PROCESSING_SIDE - margin * 2,
-                    PROCESSING_SIDE - margin * 2
+                    marginX,
+                    marginY,
+                    image.cols() - marginX * 2,
+                    image.rows() - marginY * 2
                 ),
                 backgroundModel,
                 foregroundModel,
@@ -208,7 +220,7 @@ class OpenCvLesionPairRegistrationEngine @Inject constructor(
             )
 
             val candidate = contours
-                .mapNotNull(::describeContour)
+                .mapNotNull { describeContour(it, sourceMask.size()) }
                 .maxByOrNull { it.score }
                 ?: return null
 
@@ -236,10 +248,10 @@ class OpenCvLesionPairRegistrationEngine @Inject constructor(
         }
     }
 
-    private fun describeContour(contour: MatOfPoint): ContourCandidate? {
+    private fun describeContour(contour: MatOfPoint, image: Size): ContourCandidate? {
         if (contour.total() < MIN_CONTOUR_POINTS) return null
         val area = Imgproc.contourArea(contour)
-        val areaFraction = area / (PROCESSING_SIDE * PROCESSING_SIDE)
+        val areaFraction = area / image.area()
         if (areaFraction !in MIN_SEGMENT_AREA..MAX_SEGMENT_AREA) return null
 
         val moments = Imgproc.moments(contour)
@@ -249,17 +261,17 @@ class OpenCvLesionPairRegistrationEngine @Inject constructor(
             moments.m01 / moments.m00
         )
         val centerDistance = hypot(
-            centroid.x - PROCESSING_SIDE / 2.0,
-            centroid.y - PROCESSING_SIDE / 2.0
-        ) / PROCESSING_SIDE
+            centroid.x / image.width - 0.5,
+            centroid.y / image.height - 0.5
+        )
         if (centerDistance > MAX_SEGMENT_CENTER_DISTANCE) return null
 
         val bounds = Imgproc.boundingRect(contour)
         if (
             bounds.x <= FRAME_MARGIN ||
             bounds.y <= FRAME_MARGIN ||
-            bounds.x + bounds.width >= PROCESSING_SIDE - FRAME_MARGIN ||
-            bounds.y + bounds.height >= PROCESSING_SIDE - FRAME_MARGIN
+            bounds.x + bounds.width >= image.width - FRAME_MARGIN ||
+            bounds.y + bounds.height >= image.height - FRAME_MARGIN
         ) {
             return null
         }
@@ -302,9 +314,10 @@ class OpenCvLesionPairRegistrationEngine @Inject constructor(
             current.orientationDegrees,
             baseline.orientationDegrees
         )
+        // Las orientaciones crecen en el sentido del reloj (la Y baja) y OpenCV gira al contrario.
         val transform = Imgproc.getRotationMatrix2D(
             baseline.centroid,
-            rotation,
+            -rotation,
             appliedScale
         )
         val alignedBaselineMask = Mat()
@@ -349,10 +362,11 @@ class OpenCvLesionPairRegistrationEngine @Inject constructor(
                 )
             }
 
-            val centroidDistance = hypot(
-                current.centroid.x - baseline.centroid.x,
-                current.centroid.y - baseline.centroid.y
-            ) / hypot(PROCESSING_SIDE.toDouble(), PROCESSING_SIDE.toDouble())
+            val baselineCenterX = baseline.centroid.x / baselineImage.cols()
+            val baselineCenterY = baseline.centroid.y / baselineImage.rows()
+            val currentCenterX = current.centroid.x / currentImage.cols()
+            val currentCenterY = current.centroid.y / currentImage.rows()
+            val centroidDistance = hypot(currentCenterX - baselineCenterX, currentCenterY - baselineCenterY) / sqrt(2.0)
             val alignedMaskIou =
                 Core.countNonZero(intersection).toDouble() / unionPixels
             val metrics = LesionRegistrationMetrics(
@@ -383,6 +397,15 @@ class OpenCvLesionPairRegistrationEngine @Inject constructor(
                     algorithmVersion = CHANGE_ALGORITHM_VERSION,
                     shapeChange = shapeChange,
                     colorChange = colorChange
+                ),
+                alignment = LesionAlignment(
+                    baselineCenterX = baselineCenterX,
+                    baselineCenterY = baselineCenterY,
+                    currentCenterX = currentCenterX,
+                    currentCenterY = currentCenterY,
+                    scale = appliedScale,
+                    clockwiseDegrees = rotation,
+                    currentAreaFraction = current.areaFraction
                 )
             )
         } finally {
@@ -469,8 +492,8 @@ class OpenCvLesionPairRegistrationEngine @Inject constructor(
     )
 
     private companion object {
-        const val ALGORITHM_VERSION = "opencv-similarity-v1"
-        const val CHANGE_ALGORITHM_VERSION = "opencv-registered-shape-hs-colour-v1"
+        const val ALGORITHM_VERSION = "opencv-similarity-v2"
+        const val CHANGE_ALGORITHM_VERSION = "opencv-registered-shape-hs-colour-v2"
         const val HUE_BINS = 50
         const val SATURATION_BINS = 60
         const val PROCESSING_SIDE = 512
