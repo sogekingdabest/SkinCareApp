@@ -28,7 +28,7 @@ internal data class TimelinePhoto(
 internal fun AnalysisHistoryPage.timeline(zone: ZoneId): List<TimelinePhoto> = analyses.mapIndexed { index, analysis ->
     val previous = analyses.getOrNull(index + 1)
     TimelinePhoto(
-        id = analysis.id, image = analysis.imageUrl, date = photoDate(analysis.createdAt),
+        id = analysis.id, image = analysis.imageUrl, date = photoDate(analysis.createdAt, zone),
         daysSincePrevious = previous?.let { daysBetween(it.createdAt, analysis.createdAt, zone) },
         // La última cargada solo es la primera de todas si no quedan más por cargar.
         result = SavedResult.of(analysis, isFirstPhoto = previous == null && !hasMore),
