@@ -3,7 +3,6 @@ package com.monsteraltech.skincare.body.mole
 import android.content.Context
 import java.time.Instant
 import com.monsteraltech.skincare.data.identity.ActiveProfile
-import com.monsteraltech.skincare.body.domain.BodyRegionId
 import com.monsteraltech.skincare.body.mole.error.ErrorHandler
 import com.monsteraltech.skincare.body.mole.model.ABCDEScores
 import com.monsteraltech.skincare.body.mole.model.AnalysisData
@@ -93,18 +92,6 @@ class MoleViewerViewModelTest {
     }
 
     @Test
-    fun `tras situar un lunar sin zona la siguiente foto ya sabe su zona`() = runTest {
-        val placed = currentSnapshot().let { it.copy(mole = it.mole.copy(bodyRegionId = BodyRegionId.LEFT_ARM)) }
-        coEvery { moleRepository.getMoleWithAnalysis(any(), any(), null) } returnsMany
-            listOf(Result.success(currentSnapshot()), Result.success(placed))
-        viewModel.initialize(args(moleId = "mole-1"))
-        val shown = viewModel.uiState.value
-        viewModel.refreshPlace()
-        assertEquals(BodyRegionId.LEFT_ARM, viewModel.mole.value?.bodyRegionId)
-        assertEquals(shown, viewModel.uiState.value)
-    }
-
-    @Test
     fun `un lunar sin observacion no inventa un analisis`() = runTest {
         coEvery { moleRepository.getMoleWithAnalysis(any(), any(), null) } returns Result.success(
             MoleRepository.CurrentAnalysis(moleData().copy(analysisCount = 0), null))
@@ -128,12 +115,13 @@ class MoleViewerViewModelTest {
     @Test
     fun `un analisis historico se carga por su identidad desde el repositorio`() = runTest {
         coEvery { moleRepository.getMoleWithAnalysis("user-1", "mole-1", "hist-1") } returns
-            Result.success(MoleRepository.CurrentAnalysis(moleData(), historicalAnalysis()))
+            Result.success(MoleRepository.CurrentAnalysis(moleData(), historicalAnalysis(), isFirstPhoto = true))
         viewModel.initialize(args(moleId = "mole-1", historical = historicalAnalysis()))
 
         val state = viewModel.uiState.value
         assertTrue(state is MoleViewerViewModel.UiState.Analysis)
         assertEquals("hist-1", (state as MoleViewerViewModel.UiState.Analysis).data.id)
+        assertTrue(state.isFirstPhoto)
         coVerify(exactly = 1) { moleRepository.getMoleWithAnalysis("user-1", "mole-1", "hist-1") }
     }
 

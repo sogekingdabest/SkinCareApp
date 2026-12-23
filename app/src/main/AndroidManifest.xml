@@ -69,11 +69,11 @@
             android:exported="false"
             android:theme="@style/Theme.SkinCare_TFM" />
         <activity
-            android:name=".body.mole.MoleAnalysisHistoryActivity"
+            android:name=".body.mole.timeline.MoleTimelineActivity"
             android:exported="false"
             android:theme="@style/Theme.SkinCare_TFM" />
         <activity
-            android:name=".body.mole.AnalysisDetailActivity"
+            android:name=".body.mole.comparison.PhotoComparisonActivity"
             android:exported="false"
             android:theme="@style/Theme.SkinCare_TFM" />
         <activity

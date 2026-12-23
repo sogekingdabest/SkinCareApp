@@ -13,7 +13,6 @@
     <string name="analysis_context_title">Datos de esta captura</string>
     <string name="analysis_context_description">Opcionales. Se guardan con este registro y no cambian los datos de tu perfil ni la puntuación de IA actual.</string>
     <string name="analysis_site_suggestion">Zona sugerida: %1$s. Selecciónala si corresponde.</string>
-    <string name="analysis_ai_placeholder">Puntuación experimental IA: --</string>
     <string-array name="analysis_sex_choices"><item>Sin especificar</item><item>Masculino</item><item>Femenino</item></string-array>
     <string-array name="analysis_site_choices"><item>Sin especificar</item><item>Cabeza o cuello</item><item>Brazo o mano (excepto palma)</item><item>Pierna o pie (excepto planta)</item><item>Tronco</item><item>Palma o planta del pie</item><item>Zona oral o genital</item></string-array>
 </resources>

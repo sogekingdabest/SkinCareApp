@@ -26,16 +26,19 @@ class AnalysisHistoryViewModel @Inject constructor(
     }
     private data class Request(val owner: String, val id: String, val limit: Int, val revision: Int = 0)
     private val request = MutableStateFlow<Request?>(null)
+    /** Lo que ya se ve: ampliar la lista o volver a la pantalla no la vacía mientras se lee otra vez. */
+    private var shown: Request? = null
     val uiState = request.flatMapLatest { current ->
         flow<UiState> {
-            emit(UiState.Loading)
+            if (current == null || shown?.copy(limit = current.limit) != current) emit(UiState.Loading)
             if (current != null) {
                 if (current.owner.isBlank()) throw SecurityException("Perfil no disponible")
                 if (current.id.isBlank()) throw NoSuchElementException("Lunar no disponible")
-                emitAll(repository.observeHistory(current.owner, current.id, current.limit).map { UiState.Ready(it) })
+                emitAll(repository.observeHistory(current.owner, current.id, current.limit).map { shown = current; UiState.Ready(it) })
             }
         }.catch { error ->
             if (error is CancellationException) throw error
+            shown = null
             emit(UiState.Failed(error is SecurityException, error is NoSuchElementException))
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), UiState.Loading)

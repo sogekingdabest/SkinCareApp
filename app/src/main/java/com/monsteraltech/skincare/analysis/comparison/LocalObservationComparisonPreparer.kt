@@ -115,7 +115,8 @@ internal fun preparedFromRegistration(
                 PreparedObservationComparison.Ready(
                     assessment = qualityAssessment,
                     registrationMetrics = registration.metrics,
-                    changes = registration.changes
+                    changes = registration.changes,
+                    alignment = registration.alignment
                 )
             } else {
                 notComparable(

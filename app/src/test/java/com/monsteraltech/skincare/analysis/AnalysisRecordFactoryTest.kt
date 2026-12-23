@@ -164,7 +164,7 @@ class AnalysisRecordFactoryTest {
         val user = UserAbcdeInput(asymmetry = 1f, border = 2f, color = 1f, diameter = 3f)
         val report = AnalysisReportFormatter().format(combinedResult(), user, Date(0), Locale.US)
         // (1,3 + 0,2 + 0,5) × 8,9/6,4 = 2,78: sin el D del usuario, como el total de la app.
-        assertTrue(report, report.contains("- Score Total ABCDE (Usuario): 2.8"))
+        assertTrue(report, report.contains("- Total ABCDE (Usuario): 2.8"))
     }
 
     @Test fun `separate captures receive distinct identities`() {

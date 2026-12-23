@@ -51,20 +51,20 @@ sealed interface EvolutionAssessment {
     companion object {
         /** Motivo legible de una abstención, para explicaciones e informes. */
         fun reasonText(reason: ObservationComparability.Reason): String = when (reason) {
-            ObservationComparability.Reason.NO_BASELINE -> "no hay una observación anterior con imagen"
-            ObservationComparability.Reason.BASELINE_LOOKUP_FAILED -> "no se pudo consultar la observación anterior"
-            ObservationComparability.Reason.BASELINE_IMAGE_UNREADABLE -> "no se pudo leer la imagen anterior"
-            ObservationComparability.Reason.BASELINE_IMAGE_TOO_SMALL -> "la imagen anterior es demasiado pequeña"
-            ObservationComparability.Reason.CURRENT_IMAGE_TOO_SMALL -> "la imagen actual es demasiado pequeña"
-            ObservationComparability.Reason.BASELINE_LIGHTING_INSUFFICIENT -> "la imagen anterior tiene poca luz"
-            ObservationComparability.Reason.CURRENT_LIGHTING_INSUFFICIENT -> "la imagen actual tiene poca luz"
-            ObservationComparability.Reason.BASELINE_IMAGE_BLURRY -> "la imagen anterior está desenfocada"
-            ObservationComparability.Reason.CURRENT_IMAGE_BLURRY -> "la imagen actual está desenfocada"
+            ObservationComparability.Reason.NO_BASELINE -> "no hay una foto anterior"
+            ObservationComparability.Reason.BASELINE_LOOKUP_FAILED -> "no se pudo consultar la foto anterior"
+            ObservationComparability.Reason.BASELINE_IMAGE_UNREADABLE -> "no se pudo leer la foto anterior"
+            ObservationComparability.Reason.BASELINE_IMAGE_TOO_SMALL -> "la foto anterior es demasiado pequeña"
+            ObservationComparability.Reason.CURRENT_IMAGE_TOO_SMALL -> "la foto nueva es demasiado pequeña"
+            ObservationComparability.Reason.BASELINE_LIGHTING_INSUFFICIENT -> "la foto anterior tiene poca luz"
+            ObservationComparability.Reason.CURRENT_LIGHTING_INSUFFICIENT -> "la foto nueva tiene poca luz"
+            ObservationComparability.Reason.BASELINE_IMAGE_BLURRY -> "la foto anterior está desenfocada"
+            ObservationComparability.Reason.CURRENT_IMAGE_BLURRY -> "la foto nueva está desenfocada"
             ObservationComparability.Reason.ASPECT_RATIO_MISMATCH -> "las dos fotos tienen proporciones distintas"
             ObservationComparability.Reason.BASELINE_SEGMENTATION_FAILED ->
-                "no se pudo delimitar el lunar en la imagen anterior"
+                "no se pudo delimitar el lunar en la foto anterior"
             ObservationComparability.Reason.CURRENT_SEGMENTATION_FAILED ->
-                "no se pudo delimitar el lunar en la imagen actual"
+                "no se pudo delimitar el lunar en la foto nueva"
             ObservationComparability.Reason.REGISTRATION_UNRELIABLE -> "no se pudieron alinear las dos fotos con fiabilidad"
             ObservationComparability.Reason.CHANGE_MEASUREMENT_FAILED -> "no se pudo medir el cambio entre las dos fotos"
         }

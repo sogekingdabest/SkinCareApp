@@ -198,7 +198,8 @@ class MoleRepository @Inject constructor(
                     imageStore.migrateLegacy(it.imagePath)
                     mapper.toModel(it)
                 }
-                CurrentAnalysis(moleWithImage(snapshot.mole), analysis)
+                CurrentAnalysis(moleWithImage(snapshot.mole), analysis,
+                    isFirstPhoto = snapshot.analysis?.let { !dao.hasAnalysisBefore(userId, moleId, it.createdAtEpochMillis) } == true)
             }.logFailure("Error al obtener la observación actual")
         }
 
@@ -237,7 +238,8 @@ class MoleRepository @Inject constructor(
         getMoleWithAnalysis(owner, analysis.moleId, captureId).getOrThrow()
     }
 
-    data class CurrentAnalysis(val mole: MoleData, val analysis: AnalysisData?)
+    /** @property isFirstPhoto si no hay ninguna foto anterior a [analysis]. */
+    data class CurrentAnalysis(val mole: MoleData, val analysis: AnalysisData?, val isFirstPhoto: Boolean = false)
 
     private fun <T> Result<T>.logFailure(message: String): Result<T> = onFailure {
         if (it is CancellationException) throw it

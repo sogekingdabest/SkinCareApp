@@ -34,7 +34,7 @@ class AnalysisReportFormatter @Inject constructor() {
                 is EvolutionAssessment.Abstained -> appendLine("- Evolución: ${evolution.description}")
                 EvolutionAssessment.NotRequested -> Unit
             }
-            appendLine("- Score Total ABCDE (IA): ${result.abcdeResult.totalScore}")
+            appendLine("- Total ABCDE (IA): ${result.abcdeResult.totalScore}")
             appendLine()
             if (userInput != null) {
                 appendLine("ANÁLISIS ABCDE (USUARIO):")
@@ -44,7 +44,7 @@ class AnalysisReportFormatter @Inject constructor() {
                 appendLine("- Diámetro: ${String.format(locale, "%.1f", userInput.diameter)}/5")
                 appendLine("- Evolución: ${String.format(locale, "%.1f", userInput.evolution)}/3")
                 val userTotal = userInput.totalComparableTo(result.abcdeResult.diameterScore)
-                appendLine("- Score Total ABCDE (Usuario): ${String.format(locale, "%.1f", userTotal)}")
+                appendLine("- Total ABCDE (Usuario): ${String.format(locale, "%.1f", userTotal)}")
                 appendLine()
                 val difference = UserAbcdeInput.difference(result.abcdeResult.totalScore, userTotal)
                 appendLine("COMPARACIÓN:")
@@ -52,9 +52,7 @@ class AnalysisReportFormatter @Inject constructor() {
                 appendLine()
             }
             appendLine("RESULTADO COMBINADO:")
-            appendLine("- Score: ${(result.combinedScore * 100).toInt()}%")
-            appendLine("- Nivel de Riesgo: ${result.combinedRiskLevel}")
-            appendLine("- Urgencia: ${result.urgencyLevel}")
+            appendLine("- Puntuación: ${String.format(locale, "%.1f", result.combinedScore * 100)}/100")
             appendLine()
             appendLine("RECOMENDACIÓN:")
             appendLine(result.recommendation)

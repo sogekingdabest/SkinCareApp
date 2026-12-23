@@ -9,6 +9,7 @@ import com.monsteraltech.skincare.R
 import com.monsteraltech.skincare.analysis.comparison.ObservationComparisonPreparer
 import com.monsteraltech.skincare.analysis.comparison.PreparedObservationComparison
 import com.monsteraltech.skincare.body.mole.domain.model.MoleObservation
+import com.monsteraltech.skincare.body.mole.domain.model.LesionAlignment
 import com.monsteraltech.skincare.body.mole.domain.model.LesionChangeMeasurements
 import com.monsteraltech.skincare.body.mole.domain.model.LesionRegistrationMetrics
 import com.monsteraltech.skincare.body.mole.domain.model.ObservationComparability
@@ -475,6 +476,11 @@ class AnalysisResultViewModelTest {
         )
     }
 
+    private val alignment = LesionAlignment(
+        baselineCenterX = 0.5, baselineCenterY = 0.5, currentCenterX = 0.52, currentCenterY = 0.48,
+        scale = 1.03, clockwiseDegrees = 2.0, currentAreaFraction = 0.13
+    )
+
     private val registrationMetrics = LesionRegistrationMetrics(
         algorithmVersion = "test-v1",
         baselineAreaFraction = 0.12,
@@ -511,7 +517,8 @@ class AnalysisResultViewModelTest {
             } returns PreparedObservationComparison.Ready(
                 assessment = comparableAssessment,
                 registrationMetrics = registrationMetrics,
-                changes = registeredChanges
+                changes = registeredChanges,
+                alignment = alignment
             )
 
             viewModel.startAnalysis(
@@ -640,7 +647,7 @@ class AnalysisResultViewModelTest {
     @Test
     fun `una pareja comparable llega al analisis con la evolucion medida sobre el registro`() {
         coEvery { comparisonPreparer.prepare(any(), baselineObservation) } returns
-            PreparedObservationComparison.Ready(comparableAssessment, registrationMetrics, registeredChanges)
+            PreparedObservationComparison.Ready(comparableAssessment, registrationMetrics, registeredChanges, alignment)
 
         val evolution = evolutionSentToAnalysis()
 
