@@ -1,5 +1,6 @@
 package com.monsteraltech.skincare.body.mole.data.repository
 
+import com.monsteraltech.skincare.analysis.Consultation
 import com.monsteraltech.skincare.body.domain.BodyRegionId
 import com.monsteraltech.skincare.body.domain.BodySide
 import androidx.room.withTransaction
@@ -40,14 +41,17 @@ class LocalMoleReadRepository @Inject constructor(
     override fun observeHistory(ownerId: String, moleId: String, limit: Int): Flow<AnalysisHistoryPage> = flow {
         require(ownerId.isNotBlank() && moleId.isNotBlank() && limit > 0)
         emitAll(dao.observeHistoryChanges(ownerId, moleId).map {
-            // Read header, count and visible rows atomically; equal counts still trigger metadata refreshes.
-            val snapshot = database.withTransaction {
+            // Read header and rows atomically; equal counts still trigger metadata refreshes.
+            val (mole, rows) = database.withTransaction {
                 val mole = dao.getMole(ownerId, moleId) ?: throw NoSuchElementException("No se encontró el lunar")
-                Triple(mole, dao.getAnalysisHistoryPage(ownerId, moleId, limit), dao.countAnalyses(ownerId, moleId))
+                mole to dao.getAnalysisHistory(ownerId, moleId)
             }
-            images.migrateLegacy(snapshot.first.imagePath)
-            val analyses = snapshot.second.map { currentCoroutineContext().ensureActive(); images.migrateLegacy(it.imagePath); mapper.toModel(it) }
-            AnalysisHistoryPage(snapshot.first.toListEntry(), analyses, snapshot.third)
+            images.migrateLegacy(mole.imagePath)
+            // Un consejo pendiente puede venir de una foto que aún no se ha cargado en la lista.
+            val analyses = rows.map(mapper::toModel)
+            val visible = analyses.take(limit)
+            visible.forEach { currentCoroutineContext().ensureActive(); images.migrateLegacy(it.imageUrl) }
+            AnalysisHistoryPage(mole.toListEntry(), visible, rows.size, Consultation.of(analyses))
         }.distinctUntilChanged())
     }.flowOn(dispatcher)
 

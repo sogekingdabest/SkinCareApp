@@ -114,12 +114,12 @@ internal fun PhotoComparisonScreen(state: UiState, actions: ComparisonActions) =
                     }
                     Column(Modifier.weight(1f).fillMaxHeight().padding(start = 16.dp)
                         .background(colors.panel, RoundedCornerShape(topStart = 28.dp))
-                        .padding(top = top).verticalScroll(rememberScrollState()).padding(bottom = bottom)) { Change(state.result) }
+                        .padding(top = top).verticalScroll(rememberScrollState()).padding(bottom = bottom)) { Change(state.result, state.after.seenOn) }
                 } else Column(Modifier.fillMaxSize().padding(top = top).background(colors.panel).verticalScroll(rememberScrollState())) {
                     Column(Modifier.background(colors.field)) {
                         ScreenHeader(title, moleTitle(state.title), actions.leave)
                         Photos(state, actions, (screenHeight * 0.55f).coerceAtLeast(220.dp))
-                        Column(Modifier.fillMaxWidth().background(colors.panel, PANEL_SHAPE).padding(bottom = bottom)) { Change(state.result) }
+                        Column(Modifier.fillMaxWidth().background(colors.panel, PANEL_SHAPE).padding(bottom = bottom)) { Change(state.result, state.after.seenOn) }
                     }
                 }
                 else -> Column(Modifier.fillMaxSize().padding(top = top, bottom = bottom).verticalScroll(rememberScrollState())) {
@@ -291,7 +291,7 @@ private fun PhotoDialog(
 }
 
 @Composable
-private fun Change(result: PairResult?) {
+private fun Change(result: PairResult?, afterSeenOn: String?) {
     val colors = LocalBodyMapColors.current
     Column(Modifier.padding(20.dp), Arrangement.spacedBy(12.dp)) {
         Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, Arrangement.spacedBy(4.dp)) {
@@ -300,7 +300,7 @@ private fun Change(result: PairResult?) {
             if (result != null) Text(result.change.detail, color = colors.panelSoft, style = MapType.body)
         }
         if (result == null) return@Column
-        result.advice?.let { AdviceBox(it) }
+        result.advice?.let { AdviceBox(it, seenOn = afterSeenOn) }
         Text(stringResource(R.string.result_do_not_wait), color = colors.panelInk, style = MapType.body)
         Text(stringResource(if (result.fromSaved) R.string.comparison_from_saved else R.string.comparison_measured_now),
             color = colors.panelSoft, style = MapType.small)

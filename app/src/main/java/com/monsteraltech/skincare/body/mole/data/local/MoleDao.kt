@@ -76,11 +76,6 @@ interface MoleDao {
         WHERE m.id = :moleId AND m.userId = :userId""")
     fun observeHistoryChanges(userId: String, moleId: String): Flow<Int>
 
-    @Query("""SELECT a.* FROM mole_analyses a JOIN moles m ON m.id = a.moleId AND m.userId = a.userId
-        WHERE a.moleId = :moleId AND a.userId = :userId
-        ORDER BY (a.id = m.currentAnalysisId) DESC, a.createdAtEpochMillis DESC, a.id ASC LIMIT :limit""")
-    suspend fun getAnalysisHistoryPage(userId: String, moleId: String, limit: Int): List<AnalysisEntity>
-
     @Query(
         """
         SELECT * FROM moles

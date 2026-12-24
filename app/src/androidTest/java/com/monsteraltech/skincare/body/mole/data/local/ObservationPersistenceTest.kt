@@ -10,6 +10,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.time.Instant
 import com.google.gson.Gson
+import com.monsteraltech.skincare.analysis.Consultation
 import com.monsteraltech.skincare.analysis.comparison.LocalObservationImageDecoder
 import com.monsteraltech.skincare.body.mole.data.repository.LocalMoleObservationRepository
 import com.monsteraltech.skincare.body.mole.model.AnalysisData
@@ -109,6 +110,23 @@ class ObservationPersistenceTest {
         store.annotate("owner", "m", "second", mapOf("userTotal" to 3))
         val current = store.current("owner", "m")
         assertEquals(current.analysis?.analysisMetadataJson, current.mole.analysisMetadataJson)
+    }
+
+    @Test fun theDermatologistMarkIsSetOnEveryPhotoOrOnNoneAndLeavesNoTraceWhenUndone() = runBlocking {
+        store.create(mole(), analysis("first"))
+        store.append("owner", "m", analysis("second"))
+        store.annotate("owner", "m", "first", mapOf("userTotal" to 2))
+        suspend fun metadata() = database.moleDao().getAnalysisHistory("owner", "m").associate { it.id to mapper.toModel(it).analysisMetadata }
+        val before = metadata()
+        try { store.markSeenByDermatologist("owner", "m", listOf("first", "missing"), 5000L); fail("Expected missing observation") }
+        catch (_: NoSuchElementException) { }
+        assertEquals(before, metadata())
+        store.markSeenByDermatologist("owner", "m", listOf("first", "second"), 5000L)
+        assertEquals(before.mapValues { it.value + (Consultation.SEEN_AT_KEY to 5000.0) }, metadata())
+        val current = store.current("owner", "m")
+        assertEquals(current.analysis?.analysisMetadataJson, current.mole.analysisMetadataJson)
+        store.markSeenByDermatologist("owner", "m", listOf("first", "second"), null)
+        assertEquals(before, metadata())
     }
 
     @Test fun wrongOwnerCannotReadAppendOrAnnotateAnObservation() = runBlocking {

@@ -1,5 +1,6 @@
 package com.monsteraltech.skincare.body.mole.domain.repository
 
+import com.monsteraltech.skincare.analysis.Consultation
 import com.monsteraltech.skincare.body.mole.domain.model.MoleListEntry
 import com.monsteraltech.skincare.body.mole.domain.model.MoleListPage
 import com.monsteraltech.skincare.body.mole.domain.model.MoleListQuery
@@ -11,7 +12,13 @@ interface MoleReadRepository {
     fun observeHistory(ownerId: String, moleId: String, limit: Int): Flow<AnalysisHistoryPage>
 }
 
-/** The analysis DTO is retained as a compatibility bridge for the existing history renderer. */
-data class AnalysisHistoryPage(val mole: MoleListEntry, val analyses: List<AnalysisData>, val totalCount: Int) {
+/**
+ * The analysis DTO is retained as a compatibility bridge for the existing history renderer.
+ *
+ * @property consultation taken from every photo of the mole, not only from the loaded ones.
+ */
+data class AnalysisHistoryPage(
+    val mole: MoleListEntry, val analyses: List<AnalysisData>, val totalCount: Int, val consultation: Consultation? = null
+) {
     val hasMore get() = analyses.size < totalCount
 }
