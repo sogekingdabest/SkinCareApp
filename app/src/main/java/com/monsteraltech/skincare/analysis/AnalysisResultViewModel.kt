@@ -133,6 +133,9 @@ class AnalysisResultViewModel @Inject constructor(
     val savedCapture = _savedCapture.asStateFlow()
     private val _targetMole = MutableStateFlow<MoleData?>(null)
     val targetMole = _targetMole.asStateFlow()
+    /** Lo que otra foto del lunar dejó sin atender. Está puesto antes de que haya resultado. */
+    var pendingConsultation: Consultation? = null
+        private set
     private var captureId = UUID.randomUUID().toString()
     private var captureOwner: String? = null
     private var analysisJob: Job? = null
@@ -177,7 +180,9 @@ class AnalysisResultViewModel @Inject constructor(
                     return@launch
                 }
                 if (targetMoleId != null) {
-                    _targetMole.value = saveCapture.getMole(targetMoleId, activeProfile.requireOwnerId()).getOrThrow()
+                    val owner = activeProfile.requireOwnerId()
+                    _targetMole.value = saveCapture.getMole(targetMoleId, owner).getOrThrow()
+                    pendingConsultation = saveCapture.getPendingConsultation(targetMoleId, owner).getOrThrow()
                 }
                 resolveBaselineObservation(targetMoleId)
                 val bitmap = photoDecoder.decode(photoPath, isFrontCamera)

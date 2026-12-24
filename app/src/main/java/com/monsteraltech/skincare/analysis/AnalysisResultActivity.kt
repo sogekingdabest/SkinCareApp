@@ -40,6 +40,7 @@ import com.monsteraltech.skincare.R
 import com.monsteraltech.skincare.body.BodyPartActivity
 import com.monsteraltech.skincare.body.mole.dialog.MoleSelectorDialog
 import com.monsteraltech.skincare.body.mole.model.UserAbcdeInput
+import com.monsteraltech.skincare.body.mole.photoDate
 import com.monsteraltech.skincare.body.mole.util.ImageLoadingUtil
 import com.monsteraltech.skincare.camera.MoleCaptureContract
 import com.monsteraltech.skincare.camera.CaptureArgs
@@ -573,10 +574,20 @@ class AnalysisResultActivity : AppCompatActivity() {
         binding.changeDetail.text = detail
         binding.incompleteNotice.isVisible = incomplete
         binding.repeatPhotoButton.isVisible = offerRepeat
+        // Un solo consejo a la vez: que esta foto salga bien no quita el que otra dejó pendiente.
+        val pending = viewModel.pendingConsultation?.takeIf { it.outweighs(advice) }
+        showAdvice(pending?.advice ?: advice, pending?.let(::pendingDetail) ?: advice?.detail)
+    }
+
+    private fun pendingDetail(pending: Consultation): String =
+        photoDate(pending.takenAt)?.let { getString(R.string.result_pending_consultation, it) }
+            ?: getString(R.string.result_pending_consultation_undated)
+
+    private fun showAdvice(advice: Advice?, detail: String?) {
         binding.adviceBox.isVisible = advice != null
         if (advice == null) return
         binding.adviceTitle.text = advice.title
-        binding.adviceDetail.text = advice.detail
+        binding.adviceDetail.text = detail
         // El color acompaña: lo que hay que hacer lo dicen el texto y el icono.
         val (container, content) = when (advice.step) {
             NextStep.KEEP_TRACKING -> MaterialR.attr.colorSurfaceContainerHigh to MaterialR.attr.colorOnSurface

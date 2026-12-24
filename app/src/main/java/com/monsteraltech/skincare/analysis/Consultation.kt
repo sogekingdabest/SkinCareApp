@@ -16,6 +16,12 @@ data class Consultation(
 ) {
     val isPending: Boolean get() = seenAt == null
 
+    /**
+     * Si hay que enseñarlo en lugar de [newAdvice], el de una foto recién hecha; null si esa foto no da
+     * ninguno. Si la nueva pide lo mismo o más, basta con el suyo.
+     */
+    fun outweighs(newAdvice: Advice?): Boolean = isPending && (newAdvice == null || newAdvice.step < advice.step)
+
     companion object {
         /** Metadato de la foto que dio el consejo; se guarda y se copia con ella. */
         const val SEEN_AT_KEY = "dermatologistSeenAt"

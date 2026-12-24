@@ -86,6 +86,29 @@ class ResultScreenTest {
         }
     }
 
+    @Test fun aGoodPhotoDoesNotHideTheConsultationThatIsStillPending() {
+        val database = app.database()
+        database.openHelper.writableDatabase.execSQL("UPDATE mole_analyses SET riskLevel = 'VERY_HIGH' WHERE moleId = ?", arrayOf(moleId))
+        withResult(syntheticLesion(), moleId) { scenario, _ ->
+            scenario.awaitTitle("Sin cambios apreciables")
+            scenario.onActivity {
+                assertEquals("Pide cita cuanto antes", it.text(R.id.adviceTitle))
+                assertTrue(it.text(R.id.adviceDetail), it.text(R.id.adviceDetail).startsWith("Es por la foto del 1 ene 2026 y sigue pendiente."))
+            }
+        }
+        runBlocking {
+            val photos = database.moleDao().getAnalysisHistory(owner, moleId).map { it.id }
+            LocalObservationStore(database).markSeenByDermatologist(owner, moleId, photos, System.currentTimeMillis())
+        }
+        withResult(syntheticLesion(), moleId) { scenario, _ ->
+            scenario.awaitTitle("Sin cambios apreciables")
+            scenario.onActivity {
+                assertTrue(it.findViewById<View>(R.id.adviceBox).isShown)
+                assertFalse(it.text(R.id.adviceDetail), it.text(R.id.adviceDetail).contains("sigue pendiente"))
+            }
+        }
+    }
+
     @Test fun theFirstPhotoOfAMoleHasNothingToCompare() = withResult(syntheticLesion(), null) { scenario, _ ->
         scenario.awaitTitle("Sin foto anterior")
         scenario.onActivity {
