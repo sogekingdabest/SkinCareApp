@@ -5,17 +5,21 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.monsteraltech.skincare.body.mole.domain.repository.AnalysisHistoryPage
 import com.monsteraltech.skincare.body.mole.domain.repository.MoleReadRepository
+import com.monsteraltech.skincare.body.mole.repository.MoleRepository
 import com.monsteraltech.skincare.data.identity.ActiveProfile
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class AnalysisHistoryViewModel @Inject constructor(
     private val repository: MoleReadRepository,
+    private val moles: MoleRepository,
     private val profile: ActiveProfile,
     private val saved: SavedStateHandle
 ) : ViewModel() {
@@ -42,6 +46,10 @@ class AnalysisHistoryViewModel @Inject constructor(
             emit(UiState.Failed(error is SecurityException, error is NoSuchElementException))
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), UiState.Loading)
+    private val _notSaved = Channel<Unit>(Channel.BUFFERED)
+    /** La marca del dermatólogo no se ha podido guardar: el aviso sigue como estaba. */
+    val notSaved: Flow<Unit> = _notSaved.receiveAsFlow()
+
     fun start(moleId: String) {
         val owner = profile.ownerId.orEmpty()
         if (request.value?.let { it.owner == owner && it.id == moleId } == true) return
@@ -51,6 +59,15 @@ class AnalysisHistoryViewModel @Inject constructor(
         if ((uiState.value as? UiState.Ready)?.page?.hasMore != true) return
         request.update { it?.copy(limit = minOf(it.limit.toLong() + PAGE_SIZE, Int.MAX_VALUE.toLong()).toInt())
             ?.also { next -> saved["history_limit"] = next.limit } }
+    }
+    /** Si el consejo está pendiente, queda como visto por un dermatólogo; si ya lo estaba, vuelve a avisar. */
+    fun toggleSeenByDermatologist() {
+        val page = (uiState.value as? UiState.Ready)?.page ?: return
+        val consultation = page.consultation ?: return
+        viewModelScope.launch {
+            moles.markSeenByDermatologist(page.mole.id, consultation.photoIds, seen = consultation.isPending)
+                .onFailure { _notSaved.trySend(Unit) }
+        }
     }
     fun retry() { request.update { it?.copy(revision = it.revision + 1) } }
     companion object { const val PAGE_SIZE = 50 }

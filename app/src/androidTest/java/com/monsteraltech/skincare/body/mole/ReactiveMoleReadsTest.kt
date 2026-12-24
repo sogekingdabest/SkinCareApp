@@ -103,6 +103,19 @@ class ReactiveMoleReadsTest {
         } finally { job.cancelAndJoin() }
     }
 
+    @Test fun aPendingConsultationIsFoundEvenInAPhotoThatIsNotLoadedYet() = runBlocking {
+        fun analysis(id: String, time: Long, level: String) = mapper.toEntity(
+            AnalysisData(id = id, moleId = "m", riskLevel = level, createdAt = Instant.ofEpochMilli(time)), "fixture")
+        observations.create(mole("m"), analysis("first", 1000, "HIGH"))
+        observations.append("fixture", "m", analysis("second", 2000, "LOW"))
+        suspend fun page() = reader.observeHistory("fixture", "m", 1).first()
+        assertEquals(listOf("second"), page().analyses.map { it.id })
+        assertEquals("first", page().consultation!!.photoId)
+        assertTrue(page().consultation!!.isPending)
+        observations.markSeenByDermatologist("fixture", "m", page().consultation!!.photoIds, 3000L)
+        assertEquals(Instant.ofEpochMilli(3000), page().consultation!!.seenAt)
+    }
+
     @Test fun historyHeaderCurrentSelectionAndAnnotationsStayInOneReactiveSnapshot() = runBlocking {
         fun analysis(id: String, time: Long) = mapper.toEntity(AnalysisData(id = id, moleId = "m", createdAt = Instant.ofEpochMilli(time)), "fixture")
         observations.create(mole("m"), analysis("first", 1000))

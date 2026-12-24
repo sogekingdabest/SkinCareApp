@@ -55,6 +55,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.monsteraltech.skincare.R
 import com.monsteraltech.skincare.analysis.AbcdeScoring
+import com.monsteraltech.skincare.analysis.Consultation
 import com.monsteraltech.skincare.analysis.SavedResult
 import com.monsteraltech.skincare.body.map.BodyMapTheme
 import com.monsteraltech.skincare.body.map.LocalBodyMapColors
@@ -134,7 +135,7 @@ private fun Result(state: UiState.Analysis, saving: Boolean, actions: PhotoActio
             Text(result.change.title, Modifier.semantics { heading() }, color = colors.panelInk, style = MapType.sheetTitle)
             Text(result.change.detail, color = colors.panelSoft, style = MapType.body)
         }
-        result.advice?.let { AdviceBox(it) }
+        result.advice?.let { AdviceBox(it, seenOn = Consultation.seenAt(analysis)?.let { seenAt -> photoDate(seenAt) }) }
         Text(stringResource(R.string.result_do_not_wait), color = colors.panelInk, style = MapType.body)
         if (analysis.description.isNotBlank())
             Text(stringResource(R.string.timeline_note, analysis.description), color = colors.panelSoft, style = MapType.body)

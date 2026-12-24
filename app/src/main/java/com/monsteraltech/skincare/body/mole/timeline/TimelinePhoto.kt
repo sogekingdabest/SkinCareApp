@@ -1,5 +1,6 @@
 package com.monsteraltech.skincare.body.mole.timeline
 
+import com.monsteraltech.skincare.analysis.Consultation
 import com.monsteraltech.skincare.analysis.EvolutionAssessment
 import com.monsteraltech.skincare.analysis.SavedResult
 import com.monsteraltech.skincare.body.mole.domain.repository.AnalysisHistoryPage
@@ -13,9 +14,10 @@ import java.time.temporal.ChronoUnit
  *
  * @property date null si no se guardó la fecha.
  * @property daysSincePrevious null si es la primera o falta alguna de las dos fechas.
+ * @property seenOn cuándo se marcó que un dermatólogo ya vio lo que se aconsejó con ella; null si no se ha marcado.
  */
 internal data class TimelinePhoto(
-    val id: String, val image: String, val date: String?, val daysSincePrevious: Int?,
+    val id: String, val image: String, val date: String?, val daysSincePrevious: Int?, val seenOn: String?,
     val result: SavedResult, private val evolution: EvolutionAssessment?,
 ) {
     /** El cambio en una línea; si no se pudo comparar, con el motivo. */
@@ -30,6 +32,7 @@ internal fun AnalysisHistoryPage.timeline(zone: ZoneId): List<TimelinePhoto> = a
     TimelinePhoto(
         id = analysis.id, image = analysis.imageUrl, date = photoDate(analysis.createdAt, zone),
         daysSincePrevious = previous?.let { daysBetween(it.createdAt, analysis.createdAt, zone) },
+        seenOn = Consultation.seenAt(analysis)?.let { photoDate(it, zone) },
         // La última cargada solo es la primera de todas si no quedan más por cargar.
         result = SavedResult.of(analysis, isFirstPhoto = previous == null && !hasMore),
         evolution = SavedResult.evolution(analysis),

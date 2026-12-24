@@ -1,6 +1,7 @@
 package com.monsteraltech.skincare.body.mole.data.local
 
 import androidx.room.withTransaction
+import com.monsteraltech.skincare.analysis.Consultation
 import com.monsteraltech.skincare.body.data.LegacyBodyRegionMapping
 import com.monsteraltech.skincare.body.domain.BodyPoint
 import com.monsteraltech.skincare.body.domain.BodyRegionId
@@ -59,17 +60,31 @@ class LocalObservationStore @Inject constructor(private val database: SkinCareDa
     }
 
     suspend fun annotate(userId: String, moleId: String, analysisId: String, metadata: Map<String, Any>) =
+        database.withTransaction { editMetadata(userId, moleId, analysisId) { it + metadata } }
+
+    /**
+     * Marca que un dermatólogo ya ha visto lo que se aconsejó en esas fotos o, con [seenAtEpochMillis]
+     * null, quita la marca. O se cambian todas o ninguna: una sola pendiente mantendría el aviso.
+     */
+    suspend fun markSeenByDermatologist(userId: String, moleId: String, analysisIds: List<String>, seenAtEpochMillis: Long?) =
         database.withTransaction {
-            val mole = dao.getMole(userId, moleId) ?: throw NoSuchElementException("Lunar no encontrado")
-            val analysis = dao.getAnalysis(userId, moleId, analysisId)
-                ?: throw NoSuchElementException("Observación no encontrada")
-            val merged = mapper.toModel(analysis).analysisMetadata + metadata
-            val json = mapper.toEntity(mapper.toModel(analysis).copy(analysisMetadata = merged), userId).analysisMetadataJson
-            dao.updateAnalysisMetadata(userId, moleId, analysisId, json)
-            if (mole.currentAnalysisId == analysisId) {
-                dao.upsertMole(mole.copy(analysisMetadataJson = json, updatedAtEpochMillis = System.currentTimeMillis()))
+            for (id in analysisIds) editMetadata(userId, moleId, id) {
+                if (seenAtEpochMillis == null) it - Consultation.SEEN_AT_KEY else it + (Consultation.SEEN_AT_KEY to seenAtEpochMillis)
             }
         }
+
+    /** Dentro de una transacción. El resumen del lunar lleva los metadatos de su última foto. */
+    private suspend fun editMetadata(userId: String, moleId: String, analysisId: String, edit: (Map<String, Any>) -> Map<String, Any>) {
+        val mole = dao.getMole(userId, moleId) ?: throw NoSuchElementException("Lunar no encontrado")
+        val analysis = dao.getAnalysis(userId, moleId, analysisId)
+            ?: throw NoSuchElementException("Observación no encontrada")
+        val model = mapper.toModel(analysis)
+        val json = mapper.toEntity(model.copy(analysisMetadata = edit(model.analysisMetadata)), userId).analysisMetadataJson
+        dao.updateAnalysisMetadata(userId, moleId, analysisId, json)
+        if (mole.currentAnalysisId == analysisId) {
+            dao.upsertMole(mole.copy(analysisMetadataJson = json, updatedAtEpochMillis = System.currentTimeMillis()))
+        }
+    }
 
     /**
      * Sitúa el lunar, o lo deja sin situar si [point] es null. No es una observación nueva: no toca

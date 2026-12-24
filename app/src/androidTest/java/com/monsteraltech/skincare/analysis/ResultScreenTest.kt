@@ -57,7 +57,7 @@ class ResultScreenTest {
     }
 
     @After fun leaveNothingBehind() {
-        runBlocking { app.database().moleDao().getAnalysisHistoryPage(owner, moleId, 10) }
+        runBlocking { app.database().moleDao().getAnalysisHistory(owner, moleId) }
             .forEach { privateImageStore(context).delete(it.imagePath) }
         app.database().openHelper.writableDatabase.execSQL("DELETE FROM moles WHERE id = ?", arrayOf(moleId))
     }

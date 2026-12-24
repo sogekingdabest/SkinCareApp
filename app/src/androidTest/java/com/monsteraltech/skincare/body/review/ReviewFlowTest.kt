@@ -76,7 +76,7 @@ class ReviewFlowTest {
             }
         }
         for (id in moles) {
-            runBlocking { app.database().moleDao().getAnalysisHistoryPage(owner, id, 10) }
+            runBlocking { app.database().moleDao().getAnalysisHistory(owner, id) }
                 .forEach { privateImageStore(context).delete(it.imagePath) }
             app.database().openHelper.writableDatabase.execSQL("DELETE FROM moles WHERE id = ?", arrayOf(id))
         }
@@ -124,7 +124,7 @@ class ReviewFlowTest {
         assertSame(review, resumed())
         waitForText(title(1))
         compose.onNodeWithText("Lunar 2 de", substring = true).assertExists()
-        val history = runBlocking { app.database().moleDao().getAnalysisHistoryPage(owner, moles[0], 10) }
+        val history = runBlocking { app.database().moleDao().getAnalysisHistory(owner, moles[0]) }
         assertEquals(2, history.size)
         assertNotNull(history.single { it.id == draft.id })
         assertFalse(draft.file.exists())

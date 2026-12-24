@@ -24,6 +24,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
+import com.monsteraltech.skincare.analysis.Consultation
 import com.monsteraltech.skincare.body.domain.BodyRegionId
 import com.monsteraltech.skincare.body.domain.BodySide
 import com.monsteraltech.skincare.body.mole.data.local.LocalMoleMapper
@@ -88,7 +89,7 @@ class MoleTimelineFlowTest {
                 ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(stage).forEach(Activity::finish)
             }
         }
-        runBlocking { app.database().moleDao().getAnalysisHistoryPage(owner, mole, 10) }.forEach { privateImageStore(context).delete(it.imagePath) }
+        runBlocking { app.database().moleDao().getAnalysisHistory(owner, mole) }.forEach { privateImageStore(context).delete(it.imagePath) }
         app.database().openHelper.writableDatabase.execSQL("DELETE FROM moles WHERE id = ?", arrayOf(mole))
     }
 
@@ -108,6 +109,35 @@ class MoleTimelineFlowTest {
         assertEquals(mole, asked.getStringExtra(MoleCaptureContract.EXTRA_MOLE_ID))
         assertEquals(BodyRegionId.TORSO.value, asked.getStringExtra(MoleCaptureContract.EXTRA_BODY_REGION_ID))
         assertEquals(BodySide.BACK.value, asked.getStringExtra(MoleCaptureContract.EXTRA_BODY_SIDE))
+    }
+
+    @Test fun theAdviceToSeeADermatologistStaysUntilIMarkItAsSeen() {
+        open()
+        // Es de la segunda foto; la tercera salió bien y no lo retira.
+        waitForText("Es por la foto del 1 nov 2026. Que otra posterior salga bien no lo descarta. Lleva tus fotos a la cita.")
+        compose.onNodeWithText("Sigue con tus fotos").assertDoesNotExist()
+        compose.onNodeWithText("Ya me lo ha visto un dermatólogo").click()
+        waitForText("Volver a avisarme")
+        compose.onNodeWithText("Ya me lo ha visto un dermatólogo").assertDoesNotExist()
+        compose.onNodeWithText("Sigue con tus fotos").assertExists()
+        assertEquals(listOf(false, true, false), seenByDermatologist())
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Ya te lo ha visto un dermatólogo"))
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Volver a avisarme"))
+        compose.onNodeWithText("Volver a avisarme").click()
+        waitForText("Ya me lo ha visto un dermatólogo")
+        assertEquals(listOf(false, false, false), seenByDermatologist())
+    }
+
+    @Test fun markingTheLatestPhotoAsSeenAlsoCoversTheOlderAdvice() {
+        app.database().openHelper.writableDatabase.execSQL("UPDATE mole_analyses SET riskLevel = 'HIGH' WHERE id = ?", arrayOf(photos[2]))
+        open()
+        waitForText("Es por el aspecto del lunar", substring = true)
+        compose.onNodeWithText("Es por la foto del", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Ya me lo ha visto un dermatólogo").click()
+        waitForText("Volver a avisarme")
+        compose.onNodeWithText("Pide cita con un dermatólogo").assertDoesNotExist()
+        compose.onNodeWithText("Sigue con tus fotos").assertExists()
+        assertEquals(listOf(false, true, true), seenByDermatologist())
     }
 
     @Test fun anyTwoPhotosCanBeComparedSideBySideOrOverlaid() {
@@ -146,9 +176,13 @@ class MoleTimelineFlowTest {
         compose.onNodeWithContentDescription("Asimetría").performSemanticsAction(SemanticsActions.SetProgress) { it(1.5f) }
         compose.onNodeWithText("Guardar").click()
         waitFor { compose.onAllNodesWithText("Guardar").fetchSemanticsNodes().isEmpty() }
-        val saved = runBlocking { app.database().moleDao().getAnalysisHistoryPage(owner, mole, 10) }.single { it.id == photos[1] }
+        val saved = runBlocking { app.database().moleDao().getAnalysisHistory(owner, mole) }.single { it.id == photos[1] }
         assertEquals(1.5f, (mapper.toModel(saved).analysisMetadata["userAsymmetry"] as Number).toFloat(), 0.001f)
     }
+
+    /** De la foto más antigua a la más nueva. */
+    private fun seenByDermatologist() = runBlocking { app.database().moleDao().getAnalysisHistory(owner, mole) }
+        .associateBy { it.id }.let { saved -> photos.map { Consultation.seenAt(mapper.toModel(saved.getValue(it))) != null } }
 
     private fun open() = ActivityScenario.launch<MoleTimelineActivity>(MoleViewerArgs(mole).toIntent(context))
 
@@ -173,8 +207,8 @@ class MoleTimelineFlowTest {
 
     private fun SemanticsNodeInteraction.click() = performSemanticsAction(SemanticsActions.OnClick)
 
-    private fun waitForText(text: String) = waitFor {
-        compose.onAllNodesWithText(text).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+    private fun waitForText(text: String, substring: Boolean = false) = waitFor {
+        compose.onAllNodesWithText(text, substring).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
     }
 
     private fun waitFor(condition: () -> Boolean) = compose.waitUntil(WAIT, condition)

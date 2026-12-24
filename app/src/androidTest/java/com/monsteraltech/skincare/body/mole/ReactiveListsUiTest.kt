@@ -24,6 +24,8 @@ import com.monsteraltech.skincare.body.mole.domain.repository.*
 import com.monsteraltech.skincare.body.mole.model.AnalysisData
 import com.monsteraltech.skincare.body.mole.timeline.MoleTimelineActivity
 import com.monsteraltech.skincare.data.identity.ActiveProfile
+import com.monsteraltech.skincare.testing.TestingDependencies
+import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import org.junit.Assert.*
@@ -37,6 +39,7 @@ class ReactiveListsUiTest {
     @get:Rule val compose = createEmptyComposeRule()
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context = instrumentation.targetContext
+    private val moles = EntryPointAccessors.fromApplication(context, TestingDependencies::class.java).moles()
     private val owner = object : ActiveProfile {
         override val ownerId = "ui-fixture"
         override val isLocal = true
@@ -109,7 +112,7 @@ class ReactiveListsUiTest {
 
     @Test fun historyScreenShowsTheTotalAndLoadsTheRemainingObservations() {
         val reads = Reads()
-        val model = AnalysisHistoryViewModel(reads, owner, SavedStateHandle())
+        val model = AnalysisHistoryViewModel(reads, moles, owner, SavedStateHandle())
         val hooks = install(model, AnalysisHistoryViewModel::class.java, MoleTimelineActivity::class.java)
         try {
             ActivityScenario.launch<MoleTimelineActivity>(MoleViewerArgs("m").toIntent(context)).use {

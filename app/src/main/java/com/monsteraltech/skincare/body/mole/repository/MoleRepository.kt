@@ -222,6 +222,16 @@ class MoleRepository @Inject constructor(
         }.logFailure("Error al actualizar metadatos de la observación")
     }
 
+    /** Con [seen], un dermatólogo ya ha visto lo que se aconsejó en esas fotos; si no, vuelve a quedar pendiente. */
+    suspend fun markSeenByDermatologist(moleId: String, analysisIds: List<String>, seen: Boolean): Result<Unit> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                require(moleId.isNotBlank() && analysisIds.isNotEmpty()) { "Consejo no válido" }
+                observations.markSeenByDermatologist(requireCurrentUserId(), moleId, analysisIds,
+                    System.currentTimeMillis().takeIf { seen })
+            }.logFailure("Error al marcar el consejo como atendido")
+        }
+
     /** Guarda dónde está el lunar en el cuerpo; con [point] null queda sin situar. */
     suspend fun placeMole(moleId: String, point: BodyPoint?, region: BodyRegionId): Result<Unit> =
         withContext(Dispatchers.IO) {
