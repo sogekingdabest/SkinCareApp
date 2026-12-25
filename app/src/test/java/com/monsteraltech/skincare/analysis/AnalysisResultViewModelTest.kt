@@ -72,6 +72,7 @@ class AnalysisResultViewModelTest {
         savedReceipt = null
         coEvery { moleRepository.findSavedCapture(any()) } coAnswers { savedReceipt }
         coEvery { moleRepository.getMoleById(any(), any()) } coAnswers { Result.success(MoleData(id = arg(1))) }
+        coEvery { moleRepository.getPendingConsultation(any(), any()) } returns Result.success(null)
         viewModel = AnalysisResultViewModel(
             context,
             SaveAnalyzedCapture(context, moleRepository, AnalysisRecordFactory(AnalysisReportFormatter())),
@@ -120,6 +121,25 @@ class AnalysisResultViewModelTest {
     private fun seedReadyState() {
         viewModel.startAnalysis("foto-inexistente.jpg", isFrontCamera = false)
         viewModel.handleAnalysisCompleted(AnalysisOutcome.Complete(combinedResult()))
+    }
+
+    @Test
+    fun `el consejo que el lunar tiene pendiente ya se conoce cuando llega el resultado`() = runTest {
+        val pending = Consultation("foto", java.time.Instant.EPOCH, Advice(NextStep.CONSULT_SOON), seenAt = null, listOf("foto"))
+        coEvery { moleRepository.getPendingConsultation("user-1", "lunar") } returns Result.success(pending)
+        coEvery { getBaselineObservation(any()) } returns Result.success(null)
+
+        viewModel.startAnalysis("foto-inexistente.jpg", isFrontCamera = false, targetMoleId = "lunar")
+
+        assertEquals(pending, viewModel.pendingConsultation)
+    }
+
+    @Test
+    fun `un lunar nuevo no busca consejos pendientes`() = runTest {
+        seedReadyState()
+
+        assertNull(viewModel.pendingConsultation)
+        coVerify(exactly = 0) { moleRepository.getPendingConsultation(any(), any()) }
     }
 
     @Test

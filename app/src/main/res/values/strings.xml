@@ -612,6 +612,8 @@
     <!-- El consejo de ir al dermatólogo, que sigue arriba hasta que se marca como visto -->
     <string name="consultation_from_photo">Es por la foto del %1$s. Que otra posterior salga bien no lo descarta. Lleva tus fotos a la cita.</string>
     <string name="consultation_from_undated_photo">Es por una foto anterior. Que otra posterior salga bien no lo descarta. Lleva tus fotos a la cita.</string>
+    <string name="result_pending_consultation">Es por la foto del %1$s y sigue pendiente. Esta foto no lo descarta. Si ya te lo ha visto un dermatólogo, márcalo en la página del lunar.</string>
+    <string name="result_pending_consultation_undated">Es por una foto anterior y sigue pendiente. Esta foto no lo descarta. Si ya te lo ha visto un dermatólogo, márcalo en la página del lunar.</string>
     <string name="consultation_mark_seen">Ya me lo ha visto un dermatólogo</string>
     <string name="consultation_seen_on">Ya te lo ha visto un dermatólogo. Lo marcaste el %1$s.</string>
     <string name="consultation_seen">Ya te lo ha visto un dermatólogo</string>

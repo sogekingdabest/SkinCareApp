@@ -18,6 +18,8 @@ class SaveAnalyzedCapture @Inject constructor(
 
     suspend fun getMole(moleId: String, owner: String) = repository.getMoleById(owner, moleId)
 
+    suspend fun getPendingConsultation(moleId: String, owner: String) = repository.getPendingConsultation(owner, moleId)
+
     suspend fun saveNew(
         image: File,
         complete: AnalysisOutcome.Complete,

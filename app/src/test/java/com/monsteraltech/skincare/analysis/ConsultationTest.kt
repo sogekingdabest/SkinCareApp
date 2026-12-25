@@ -49,6 +49,14 @@ class ConsultationTest {
         assertEquals(setOf("b", "c"), shown.photoIds.toSet())
     }
 
+    @Test fun `en una foto nueva manda el consejo pendiente solo si es mas urgente`() {
+        val pending = Consultation.of(listOf(photo("a", 1, "HIGH")))!!
+        assertTrue(pending.outweighs(null))
+        for (step in listOf(NextStep.KEEP_TRACKING, NextStep.REPEAT_PHOTO, NextStep.CONSULT)) assertTrue(pending.outweighs(Advice(step)))
+        for (step in listOf(NextStep.CONSULT_SOON, NextStep.CONSULT_NOW)) assertFalse(pending.outweighs(Advice(step)))
+        assertFalse(Consultation.of(listOf(photo("a", 1, "HIGH", seenAt = 1_000L)))!!.outweighs(null))
+    }
+
     @Test fun `una marca ilegible no calla el aviso`() {
         assertTrue(Consultation.of(listOf(photo("a", 1, "HIGH", seenAt = 0)))!!.isPending)
     }

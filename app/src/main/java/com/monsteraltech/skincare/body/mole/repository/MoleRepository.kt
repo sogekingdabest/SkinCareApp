@@ -1,5 +1,6 @@
 package com.monsteraltech.skincare.body.mole.repository
 
+import com.monsteraltech.skincare.analysis.Consultation
 import com.monsteraltech.skincare.body.domain.BodyPoint
 import com.monsteraltech.skincare.body.domain.BodyRegionId
 import com.monsteraltech.skincare.body.data.LegacyBodyRegionMapping
@@ -221,6 +222,15 @@ class MoleRepository @Inject constructor(
             observations.annotate(userId, moleId, analysisId, metadata)
         }.logFailure("Error al actualizar metadatos de la observación")
     }
+
+    /** El consejo de ir al dermatólogo que el lunar tiene sin atender, o null. No necesita las imágenes. */
+    suspend fun getPendingConsultation(userId: String, moleId: String): Result<Consultation?> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                requireValidIds(userId, moleId)
+                Consultation.of(dao.getAnalysisHistory(userId, moleId).map(mapper::toModel))?.takeIf { it.isPending }
+            }.logFailure("Error al buscar un consejo pendiente")
+        }
 
     /** Con [seen], un dermatólogo ya ha visto lo que se aconsejó en esas fotos; si no, vuelve a quedar pendiente. */
     suspend fun markSeenByDermatologist(moleId: String, analysisIds: List<String>, seen: Boolean): Result<Unit> =
