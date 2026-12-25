@@ -87,6 +87,7 @@ private val TOUCH_ROW = 48.dp
 /** Alto de la leyenda y el panel con texto de tamaño normal; decide si las etiquetas caben. */
 private val LEGEND_ROOM = 44.dp
 private val PANEL_ROOM = 136.dp
+private val CONSULT_ROOM = 90.dp
 
 private val PANEL_SHAPE = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
 
@@ -129,9 +130,9 @@ internal fun BodyMapScreen(state: UiState, openZone: BodyRegionId?, side: BodySi
         val mapWidth = if (wide) maxWidth - sideWidth else maxWidth
         val header = if (mapWidth >= 120.dp + 236.dp * density.fontScale) HEADER else HEADER + TOUCH_ROW
         val mapHeight = maxHeight - top - bottom - header -
-            if (wide) 0.dp else LEGEND_ROOM + PANEL_ROOM * density.fontScale + TOUCH_ROW * panelLinks(summary)
+            if (wide) 0.dp else LEGEND_ROOM + panelRoom(summary) * density.fontScale + TOUCH_ROW * panelLinks(summary)
         val labels = with(density) {
-            mapHeight > 0.dp && labelsFit(mapWidth.toPx(), mapHeight.toPx(), this.density, fontScale)
+            mapHeight > 0.dp && labelsFit(mapWidth.toPx(), mapHeight.toPx(), this.density, fontScale, hasConsultations(summary))
         }
         when {
             wide -> WideMap(state, summary, shownZone, side, actions, labels, sideWidth, top, bottom)
@@ -140,6 +141,10 @@ internal fun BodyMapScreen(state: UiState, openZone: BodyRegionId?, side: BodySi
         }
     }
 }
+
+private fun hasConsultations(summary: BodyMapSummary?): Boolean = summary?.toConsult.orEmpty().isNotEmpty()
+
+private fun panelRoom(summary: BodyMapSummary?): Dp = if (hasConsultations(summary)) PANEL_ROOM + CONSULT_ROOM else PANEL_ROOM
 
 private fun panelLinks(summary: BodyMapSummary?): Int = if (summary == null) 0 else
     listOf(summary.unplaced.isNotEmpty(), summary.moles.any { it.entry.bodyRegionId == BodyRegionId.UNKNOWN }).count { it }
@@ -323,7 +328,7 @@ private fun ReviewPanel(state: UiState, actions: BodyMapActions, modifier: Modif
     DisclaimerLink(actions.showDisclaimer)
 }
 
-/** Qué toca hoy, con un único botón y solo si hay algo que hacer. */
+/** Las consultas pendientes y qué toca hoy, con un único botón y solo si hay algo que hacer. */
 @Composable
 private fun ReviewSummary(state: UiState, actions: BodyMapActions) {
     val colors = LocalBodyMapColors.current
@@ -353,7 +358,10 @@ private fun ReviewSummary(state: UiState, actions: BodyMapActions) {
                     button = R.string.map_review to actions.review
                 }
                 next != null -> {
-                    title = stringResource(R.string.map_all_reviewed)
+                    // «Todo revisado» sobraría con un lunar que aún tiene que ver un dermatólogo.
+                    title = stringResource(
+                        if (state.summary.toConsult.isEmpty()) R.string.map_all_reviewed else R.string.map_photos_up_to_date,
+                    )
                     text = pluralStringResource(R.plurals.map_next_review, next, next)
                 }
                 else -> {
@@ -363,6 +371,9 @@ private fun ReviewSummary(state: UiState, actions: BodyMapActions) {
             }
         }
     }
+    val summary = (state as? UiState.Ready)?.summary
+    val toConsult = summary?.toConsult.orEmpty()
+    if (toConsult.isNotEmpty()) ConsultBand(toConsult, actions, Modifier.padding(bottom = 10.dp))
     Row(
         Modifier.fillMaxWidth().heightIn(min = 64.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically,
@@ -377,7 +388,7 @@ private fun ReviewSummary(state: UiState, actions: BodyMapActions) {
             Button(action, Modifier.heightIn(min = 52.dp)) { Text(stringResource(label), style = MapType.button) }
         }
     }
-    val summary = (state as? UiState.Ready)?.summary ?: return
+    if (summary == null) return
     val unplaced = summary.unplaced
     if (unplaced.isNotEmpty()) PanelLink(pluralStringResource(R.plurals.map_unplaced, unplaced.size, unplaced.size)) {
         unplaced.first().let { actions.openZone(it.entry.bodyRegionId, it.entry.bodySide) }

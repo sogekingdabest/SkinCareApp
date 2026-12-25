@@ -264,8 +264,18 @@
         <item quantity="other">%d lunares</item>
     </plurals>
     <string name="map_due_count">%d por revisar</string>
+    <plurals name="map_consultations">
+        <item quantity="one">%d consulta pendiente</item>
+        <item quantity="other">%d consultas pendientes</item>
+    </plurals>
+    <plurals name="map_consultations_short">
+        <item quantity="one">%d consulta</item>
+        <item quantity="other">%d consultas</item>
+    </plurals>
+    <string name="map_mole_consultation">Consulta pendiente</string>
     <string name="map_zone_due">%1$s, %2$d por revisar</string>
     <string name="map_zone_reviewed">%s, todo revisado</string>
+    <string name="map_zone_consult">%1$s, %2$s</string>
     <string name="map_legend_recent">Recién revisado</string>
     <plurals name="map_legend_due">
         <item quantity="one">Toca cada día</item>
@@ -282,6 +292,7 @@
     <string name="map_more_moles">%d más</string>
     <string name="map_review">Revisar</string>
     <string name="map_all_reviewed">Todo revisado</string>
+    <string name="map_photos_up_to_date">Tus fotos están al día</string>
     <plurals name="map_next_review">
         <item quantity="one">La próxima revisión es mañana.</item>
         <item quantity="other">La próxima revisión es en %d días.</item>

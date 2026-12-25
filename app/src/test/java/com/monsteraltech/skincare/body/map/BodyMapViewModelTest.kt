@@ -4,6 +4,9 @@ import androidx.lifecycle.SavedStateHandle
 import com.monsteraltech.skincare.account.AccountProfileRepository
 import com.monsteraltech.skincare.account.AccountResult
 import com.monsteraltech.skincare.account.AccountSettings
+import com.monsteraltech.skincare.analysis.Advice
+import com.monsteraltech.skincare.analysis.Consultation
+import com.monsteraltech.skincare.analysis.NextStep
 import com.monsteraltech.skincare.body.domain.BodyRegionId
 import com.monsteraltech.skincare.body.domain.BodySide
 import com.monsteraltech.skincare.body.map.BodyMapViewModel.UiState
@@ -68,6 +71,18 @@ class BodyMapViewModelTest {
         entries.value = entries.value + entry("older", 40); runCurrent()
         assertEquals(listOf("older", "old"), model.ready().due.map { it.entry.id })
         verify(exactly = 1) { repository.observeMoles(any(), any(), any()) }
+    }
+
+    @Test fun `a pending consultation reaches the map and leaves it once attended`() = runTest(dispatcher) {
+        val pending = MutableStateFlow(mapOf(
+            "recent" to Consultation("photo", clock.now, Advice(NextStep.CONSULT_SOON), null, listOf("photo"))))
+        every { repository.observeMoles(any(), any(), any()) } answers {
+            pending.map { MoleListPage(entries.value, 2, 2, it) }
+        }
+        val model = model(); observe(model); model.refresh(); runCurrent()
+        assertEquals(listOf("recent"), model.ready().toConsult.map { it.entry.id })
+        pending.value = emptyMap(); runCurrent()
+        assertTrue(model.ready().toConsult.isEmpty())
     }
 
     @Test fun `coming back applies a new interval and a new day without going through loading`() = runTest(dispatcher) {

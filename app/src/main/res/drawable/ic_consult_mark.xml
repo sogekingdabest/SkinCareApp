@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Cruz médica en un cuadrado: la misma marca que dibuja el mapa (ConsultMark.kt) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="16dp"
+    android:height="16dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <path
+        android:fillColor="@color/map_on_capsule"
+        android:pathData="M30,0h40a30,30 0,0 1,30 30v40a30,30 0,0 1,-30 30h-40a30,30 0,0 1,-30 -30v-40a30,30 0,0 1,30 -30z" />
+    <path
+        android:fillColor="@color/map_capsule"
+        android:pathData="M30,8h40a22,22 0,0 1,22 22v40a22,22 0,0 1,-22 22h-40a22,22 0,0 1,-22 -22v-40a22,22 0,0 1,22 -22z" />
+    <path
+        android:fillColor="@color/map_on_capsule"
+        android:pathData="M40.5,23h19v17.5h17.5v19h-17.5v17.5h-19v-17.5h-17.5v-19h17.5z" />
+</vector>

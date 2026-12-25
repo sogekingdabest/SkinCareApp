@@ -27,12 +27,16 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.monsteraltech.skincare.analysis.Advice
+import com.monsteraltech.skincare.analysis.Consultation
+import com.monsteraltech.skincare.analysis.NextStep
 import com.monsteraltech.skincare.body.domain.BodyPoint
 import com.monsteraltech.skincare.body.domain.BodyRegionId
 import com.monsteraltech.skincare.body.domain.BodySide
 import com.monsteraltech.skincare.body.map.BodyMapViewModel.UiState
 import com.monsteraltech.skincare.body.mole.domain.model.MoleListEntry
 import com.monsteraltech.skincare.body.presentation.BodyRegions
+import java.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -100,6 +104,48 @@ class BodyMapScreenTest {
         compose.onNodeWithText("Muslo y Codo").assertIsDisplayed()
         compose.onNodeWithText("Revisar").performClick()
         compose.runOnIdle { assertEquals(listOf("review") to null, calls to openZone) }
+    }
+
+    @Test fun aPendingConsultationIsAnnouncedInThePanelTheZoneAndTheList() {
+        val scapula = mole("Escápula", 1, BodyRegionId.TORSO, BodyPoint(BodySide.FRONT, 0.4, 0.2), NextStep.CONSULT_SOON)
+        show(ready(mole("Ombligo", 30, BodyRegionId.TORSO), scapula))
+        compose.onNodeWithText("1 lunar por revisar").assertIsDisplayed()
+        compose.onNode(hasText("1 consulta pendiente") and hasText("Escápula")).assertIsDisplayed().performClick()
+        assertEquals(listOf("mole:Escápula"), calls)
+        compose.onNode(hasText("Torso") and hasClickAction() and hasContentDescription("1 consulta pendiente"))
+            .assertIsDisplayed().performClick()
+        compose.onNodeWithText("2 lunares, 1 por revisar, 1 consulta pendiente").assertIsDisplayed()
+        // Va antes que el que lleva un mes sin foto.
+        val pending = compose.onNode(hasText("Escápula") and hasText("Consulta pendiente") and hasClickAction())
+        val other = compose.onNode(hasText("Ombligo") and hasClickAction())
+        assertTrue(pending.getBoundsInRoot().bottom <= other.getBoundsInRoot().top)
+        compose.onNode(hasText("Ombligo") and hasText("Consulta pendiente")).assertDoesNotExist()
+        // Con las fotos al día no se dice «todo revisado» hasta que se marca como atendida.
+        compose.runOnIdle { openZone = null; state = ready(scapula) }
+        compose.onNodeWithText("Tus fotos están al día").assertIsDisplayed()
+        compose.onNodeWithText("Todo revisado").assertDoesNotExist()
+        compose.runOnIdle { state = ready(scapula.copy(consultation = null)) }
+        compose.onNodeWithText("1 consulta pendiente").assertDoesNotExist()
+        compose.onNodeWithText("1 consulta").assertDoesNotExist()
+        compose.onNodeWithText("Todo revisado").assertIsDisplayed()
+    }
+
+    @Test fun severalPendingConsultationsLeadToTheZoneOfTheMostUrgent() {
+        show(ready(
+            mole("Codo", 9, BodyRegionId.LEFT_ARM, consult = NextStep.CONSULT),
+            mole("Escápula", 1, BodyRegionId.TORSO, BodyPoint(BodySide.BACK, 0.4, 0.2), NextStep.CONSULT_NOW),
+        ))
+        compose.onNode(hasText("2 consultas pendientes") and hasText("Escápula y Codo")).performClick()
+        compose.runOnIdle { assertEquals(BodyRegionId.TORSO to BodySide.BACK, openZone to side) }
+        compose.onNode(hasText("Escápula") and hasText("Consulta pendiente")).assertIsDisplayed()
+        assertTrue(calls.isEmpty())
+    }
+
+    @Test fun withLargeTextThePendingConsultationsStayReachable() {
+        show(ready(mole("Codo", 1, BodyRegionId.LEFT_ARM, consult = NextStep.CONSULT)), fontScale = 2f)
+        compose.onNode(hasText("1 consulta pendiente") and hasText("Codo")).performScrollTo().performClick()
+        assertEquals(listOf("mole:Codo"), calls)
+        compose.onNode(hasText("Brazo izquierdo") and hasContentDescription("1 consulta pendiente")).performScrollTo().assertIsDisplayed()
     }
 
     @Test fun theSelectorAnnouncesPendingMolesOnTheOtherSideAndTurnsTheBody() {
@@ -260,9 +306,13 @@ class BodyMapScreenTest {
     private fun ready(vararg moles: MappedMole) =
         UiState.Ready(BodyMapSummary(INTERVAL, moles.sortedByDescending { it.daysSincePhoto }))
 
-    private fun mole(title: String, daysAgo: Int, region: BodyRegionId, point: BodyPoint? = null) =
-        MappedMole(MoleListEntry(title, title, "", "", "", "", "", 1, 0, 0, region,
-            point?.side ?: BodySide.UNSPECIFIED, point?.x, point?.y), daysAgo, INTERVAL)
+    private fun mole(
+        title: String, daysAgo: Int, region: BodyRegionId, point: BodyPoint? = null, consult: NextStep? = null,
+    ) = MappedMole(
+        MoleListEntry(title, title, "", "", "", "", "", 1, 0, 0, region,
+            point?.side ?: BodySide.UNSPECIFIED, point?.x, point?.y),
+        daysAgo, INTERVAL, consult?.let { Consultation("photo", Instant.EPOCH, Advice(it), null, listOf("photo")) },
+    )
 
     private companion object { const val INTERVAL = 7 }
 }

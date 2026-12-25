@@ -4,6 +4,7 @@ import com.monsteraltech.skincare.analysis.Consultation
 import com.monsteraltech.skincare.body.domain.BodyRegionId
 import com.monsteraltech.skincare.body.domain.BodySide
 import androidx.room.withTransaction
+import com.monsteraltech.skincare.body.mole.data.local.AdviceSource
 import com.monsteraltech.skincare.body.mole.data.local.LocalMoleMapper
 import com.monsteraltech.skincare.body.mole.data.local.MoleEntity
 import com.monsteraltech.skincare.body.mole.data.local.SkinCareDatabase
@@ -29,12 +30,13 @@ class LocalMoleReadRepository @Inject constructor(
     private val mapper = LocalMoleMapper()
     override fun observeMoles(ownerId: String, query: MoleListQuery, limit: Int): Flow<MoleListPage> = flow {
         require(ownerId.isNotBlank() && limit > 0)
-        emitAll(dao.observeMoleList(ownerId, query.bodyRegionId?.value).map { entries ->
+        val consultations = dao.observeAdviceSources(ownerId).map { pendingConsultations(it) }.distinctUntilChanged()
+        emitAll(combine(dao.observeMoleList(ownerId, query.bodyRegionId?.value), consultations) { entries, pending ->
             // Search all lightweight metadata before limiting visible rows, preserving Unicode/date matching.
             val matched = entries.filter { MoleListSearch.matches(it, query) }
             val visible = matched.take(limit)
             visible.forEach { currentCoroutineContext().ensureActive(); images.migrateLegacy(it.imageReference) }
-            MoleListPage(visible, matched.size, entries.size)
+            MoleListPage(visible, matched.size, entries.size, pending)
         }.distinctUntilChanged())
     }.flowOn(dispatcher)
 
@@ -54,6 +56,11 @@ class LocalMoleReadRepository @Inject constructor(
             AnalysisHistoryPage(mole.toListEntry(), visible, rows.size, Consultation.of(analyses))
         }.distinctUntilChanged())
     }.flowOn(dispatcher)
+
+    private fun pendingConsultations(photos: List<AdviceSource>): Map<String, Consultation> =
+        photos.groupBy({ it.moleId }, mapper::toModel)
+            .mapNotNull { (moleId, analyses) -> Consultation.of(analyses)?.takeIf { it.isPending }?.let { moleId to it } }
+            .toMap()
 
     private fun MoleEntity.toListEntry() = MoleListEntry(id, title, description, bodyPart, bodyPartColorCode,
         imagePath, analysisResult, analysisCount, createdAtEpochMillis, lastAnalysisAtEpochMillis,

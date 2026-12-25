@@ -120,6 +120,16 @@ internal class LocalMoleMapper(
 
     fun toModel(entity: AnalysisEntity): AnalysisData = toModel(entity, metadataFromJson(entity.analysisMetadataJson))
 
+    /** Solo vale para leer su consejo: el resto de la foto queda vacío. */
+    fun toModel(source: AdviceSource): AnalysisData = AnalysisData(
+        id = source.id,
+        moleId = source.moleId,
+        abcdeScores = ABCDEScores(evolutionScore = source.evolutionScore),
+        riskLevel = source.riskLevel,
+        createdAt = timestamp(source.createdAtEpochMillis),
+        analysisMetadata = metadataFromJson(source.analysisMetadataJson)
+    )
+
     /**
      * Puntuaciones para el resumen del lunar, leídas como en el historial: D es
      * null salvo que sea una medida real, nunca el 0 que ocupa la columna.

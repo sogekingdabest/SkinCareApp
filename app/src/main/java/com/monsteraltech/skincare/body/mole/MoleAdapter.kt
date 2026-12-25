@@ -19,6 +19,7 @@ class MoleAdapter(
         val descriptionTextView: TextView = itemView.findViewById(R.id.moleDescription)
         val imageView: ImageView = itemView.findViewById(R.id.moleImage)
         val analysisCountText: TextView = itemView.findViewById(R.id.analysisCountText)
+        val consultationText: TextView = itemView.findViewById(R.id.consultationText)
     }
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): MoleViewHolder {
         val itemView = LayoutInflater.from(parent.context)
@@ -29,6 +30,7 @@ class MoleAdapter(
         val mole = filteredMoleList[position]
         Glide.with(holder.imageView).clear(holder.imageView)
         holder.titleTextView.text = mole.title
+        holder.consultationText.visibility = if (mole.consultationPending) View.VISIBLE else View.GONE
         if (mole.description.isNotEmpty()) {
             holder.descriptionTextView.text = mole.description
         } else {

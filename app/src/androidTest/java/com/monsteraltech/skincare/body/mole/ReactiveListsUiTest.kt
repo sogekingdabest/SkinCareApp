@@ -1,5 +1,10 @@
 package com.monsteraltech.skincare.body.mole
 
+import android.view.View
+import com.monsteraltech.skincare.analysis.Advice
+import com.monsteraltech.skincare.analysis.Consultation
+import com.monsteraltech.skincare.analysis.NextStep
+import java.time.Instant
 import android.app.Activity
 import android.app.Application
 import android.content.Intent
@@ -50,10 +55,11 @@ class ReactiveListsUiTest {
     private fun entry(id: String, title: String = id) = MoleListEntry(id, title, "", "Brazo derecho", "#FFED1C24", "", "", 60, 1000, 1000)
     private inner class Reads : MoleReadRepository {
         val entries = MutableStateFlow((1..70).map { entry("m$it") })
+        val consultation = Consultation("photo", Instant.EPOCH, Advice(NextStep.CONSULT_SOON), null, listOf("photo"))
         val history = MutableStateFlow(AnalysisHistoryPage(entry("m"), (1..60).map { AnalysisData(id = "a$it", moleId = "m") }, 60))
         override fun observeMoles(ownerId: String, query: MoleListQuery, limit: Int) = entries.map {
             val matched = it.filter { row -> MoleListSearch.matches(row, query) }
-            MoleListPage(matched.take(limit), matched.size, it.size)
+            MoleListPage(matched.take(limit), matched.size, it.size, mapOf("m2" to consultation))
         }
         override fun observeHistory(ownerId: String, moleId: String, limit: Int) = history.map { it.copy(analyses = it.analyses.take(limit)) }
     }
@@ -95,6 +101,12 @@ class ReactiveListsUiTest {
                 scenario.onActivity {
                     assertEquals(50, it.findViewById<RecyclerView>(R.id.lunarRecyclerView).adapter!!.itemCount)
                     assertTrue(it.findViewById<MaterialButton>(R.id.loadMoreButton).isShown)
+                }
+                scenario.onActivity {
+                    val list = it.findViewById<RecyclerView>(R.id.lunarRecyclerView)
+                    fun saysPending(row: Int) =
+                        list.findViewHolderForAdapterPosition(row)!!.itemView.findViewById<View>(R.id.consultationText).isShown
+                    assertEquals(listOf(false, true, false), (0..2).map(::saysPending))
                 }
                 snapshot("reactive_body_paging.png")
                 scenario.onActivity { it.findViewById<MaterialButton>(R.id.loadMoreButton).performClick() }

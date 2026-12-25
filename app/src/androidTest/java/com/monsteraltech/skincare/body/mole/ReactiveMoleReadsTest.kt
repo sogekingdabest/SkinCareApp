@@ -12,6 +12,9 @@ import com.monsteraltech.skincare.body.mole.data.local.*
 import com.monsteraltech.skincare.body.mole.data.repository.LocalMoleReadRepository
 import com.monsteraltech.skincare.body.mole.domain.model.*
 import com.monsteraltech.skincare.body.mole.domain.repository.AnalysisHistoryPage
+import com.monsteraltech.skincare.analysis.Consultation
+import com.monsteraltech.skincare.analysis.NextStep
+import com.monsteraltech.skincare.body.mole.model.ABCDEScores
 import com.monsteraltech.skincare.body.mole.model.AnalysisData
 import com.monsteraltech.skincare.body.mole.model.MoleData
 import com.monsteraltech.skincare.data.image.FilePrivateImageStore
@@ -114,6 +117,32 @@ class ReactiveMoleReadsTest {
         assertTrue(page().consultation!!.isPending)
         observations.markSeenByDermatologist("fixture", "m", page().consultation!!.photoIds, 3000L)
         assertEquals(Instant.ofEpochMilli(3000), page().consultation!!.seenAt)
+    }
+
+    @Test fun theListFollowsThePendingConsultationsOfEachMole() = runBlocking {
+        fun analysis(id: String, mole: String, level: String, owner: String = "fixture") = AnalysisData(
+            id = id, moleId = mole, riskLevel = level, createdAt = Instant.ofEpochMilli(1000)).let { mapper.toEntity(it, owner) }
+        // Este lo pide por el cambio, que se guarda aparte del nivel.
+        val changed = mapper.toEntity(AnalysisData(id = "changed", moleId = "change", riskLevel = "LOW",
+            abcdeScores = ABCDEScores(evolutionScore = 3f), createdAt = Instant.ofEpochMilli(1000),
+            analysisMetadata = mapOf(ABCDEScores.EVOLUTION_SHAPE_CHANGE_KEY to 1.0, ABCDEScores.EVOLUTION_COLOR_CHANGE_KEY to 1.0)), "fixture")
+        observations.create(mole("look"), analysis("bad", "look", "VERY_HIGH"))
+        observations.create(mole("fine"), analysis("good", "fine", "LOW"))
+        observations.create(mole("change"), changed)
+        observations.create(mole("private-other", owner = "other"), analysis("theirs", "private-other", "HIGH", "other"))
+        val updates = Channel<MoleListPage>(Channel.UNLIMITED)
+        val job = launch { reader.observeMoles("fixture", MoleListQuery(), 50).collect { updates.send(it) } }
+        try {
+            val page = updates.next { it.totalCount == 3 }
+            assertEquals(setOf("look", "change"), page.consultations.keys)
+            assertEquals(NextStep.CONSULT_NOW, page.consultations.getValue("look").advice.step)
+            // Con menos columnas se llega al mismo consejo que con la foto entera.
+            assertEquals(Consultation.of(listOf(mapper.toModel(changed))), page.consultations["change"])
+            observations.append("fixture", "look", analysis("later", "look", "LOW"))
+            assertTrue("look" in updates.next { page -> page.items.any { it.analysisCount == 2 } }.consultations)
+            observations.markSeenByDermatologist("fixture", "look", listOf("bad"), 3000L)
+            assertEquals(setOf("change"), updates.next { "look" !in it.consultations }.consultations.keys)
+        } finally { job.cancelAndJoin() }
     }
 
     @Test fun historyHeaderCurrentSelectionAndAnnotationsStayInOneReactiveSnapshot() = runBlocking {
