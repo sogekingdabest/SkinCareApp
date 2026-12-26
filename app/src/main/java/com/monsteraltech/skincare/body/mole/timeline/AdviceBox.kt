@@ -16,6 +16,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -28,6 +29,20 @@ import com.monsteraltech.skincare.analysis.NextStep
 import com.monsteraltech.skincare.body.map.LocalBodyMapColors
 import com.monsteraltech.skincare.body.map.MapType
 
+/** Fondo y texto de un consejo. */
+@Composable
+internal fun adviceColors(step: NextStep): Pair<Color, Color> {
+    val colors = LocalBodyMapColors.current
+    return when (step) {
+        NextStep.KEEP_TRACKING -> colors.rule to colors.panelInk
+        NextStep.REPEAT_PHOTO -> colors.pill to colors.panelInk
+        NextStep.CONSULT, NextStep.CONSULT_SOON ->
+            colorResource(R.color.md_theme_tertiaryContainer) to colorResource(R.color.md_theme_onTertiaryContainer)
+        NextStep.CONSULT_NOW ->
+            colorResource(R.color.md_theme_errorContainer) to colorResource(R.color.md_theme_onErrorContainer)
+    }
+}
+
 /**
  * Qué conviene hacer. El color acompaña: lo dicen el texto y el icono.
  *
@@ -36,15 +51,7 @@ import com.monsteraltech.skincare.body.map.MapType
  */
 @Composable
 internal fun AdviceBox(advice: Advice, detail: String = advice.detail, seenOn: String? = null, onSeen: (() -> Unit)? = null) {
-    val colors = LocalBodyMapColors.current
-    val (container, ink) = when (advice.step) {
-        NextStep.KEEP_TRACKING -> colors.rule to colors.panelInk
-        NextStep.REPEAT_PHOTO -> colors.pill to colors.panelInk
-        NextStep.CONSULT, NextStep.CONSULT_SOON ->
-            colorResource(R.color.md_theme_tertiaryContainer) to colorResource(R.color.md_theme_onTertiaryContainer)
-        NextStep.CONSULT_NOW ->
-            colorResource(R.color.md_theme_errorContainer) to colorResource(R.color.md_theme_onErrorContainer)
-    }
+    val (container, ink) = adviceColors(advice.step)
     Column(Modifier.fillMaxWidth().background(container, RoundedCornerShape(16.dp)).padding(16.dp), Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, Arrangement.spacedBy(12.dp)) {
             Icon(painterResource(advice.step.icon), contentDescription = null, Modifier.size(24.dp), tint = ink)

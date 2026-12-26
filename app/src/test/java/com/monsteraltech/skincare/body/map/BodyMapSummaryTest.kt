@@ -1,9 +1,13 @@
 package com.monsteraltech.skincare.body.map
 
+import com.monsteraltech.skincare.analysis.Advice
+import com.monsteraltech.skincare.analysis.Consultation
+import com.monsteraltech.skincare.analysis.NextStep
 import com.monsteraltech.skincare.body.domain.BodyPoint
 import com.monsteraltech.skincare.body.domain.BodyRegionId
 import com.monsteraltech.skincare.body.domain.BodySide
 import com.monsteraltech.skincare.body.mole.domain.model.MoleListEntry
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -111,6 +115,26 @@ class BodyMapSummaryTest {
         assertEquals(BodyPoint(BodySide.FRONT, 0.5, 0.4), summary.placedOn(BodySide.FRONT).single().point)
         assertEquals(listOf("side only", "no point", "half a point"), summary.unplaced.map { it.entry.id })
     }
+
+    @Test fun `pending consultations go first in their zone, the most urgent before, and never change the moon`() {
+        val entries = listOf(
+            mole("late", 40), mole("soon", 1), mole("now", 3), mole("fine", 2), mole("arm", 0, BodyRegionId.LEFT_ARM),
+        )
+        val summary = BodyMapSummary.of(entries, today, madrid, 7, mapOf(
+            "soon" to consultation(NextStep.CONSULT_SOON), "now" to consultation(NextStep.CONSULT_NOW),
+            "arm" to consultation(NextStep.CONSULT), "deleted" to consultation(NextStep.CONSULT_NOW),
+        ))
+        assertEquals(listOf("now", "soon", "arm"), summary.toConsult.map { it.entry.id })
+        val torso = summary.zone(BodyRegionId.TORSO, BodySide.FRONT)
+        assertEquals(listOf("now", "soon", "late", "fine"), torso.moles.map { it.entry.id })
+        assertEquals(2, torso.consultCount)
+        // La luna sigue midiendo solo el tiempo: ni la zona ni los pendientes de foto cambian.
+        assertEquals("late", torso.mostOverdue?.entry?.id)
+        assertEquals(listOf("late"), summary.due.map { it.entry.id })
+        assertEquals(listOf("late", "now", "fine", "soon", "arm"), summary.moles.map { it.entry.id })
+    }
+
+    private fun consultation(step: NextStep) = Consultation("photo", Instant.EPOCH, Advice(step), null, listOf("photo"))
 
     private fun MoleListEntry.at(side: BodySide, x: Double, y: Double) = copy(bodySide = side, bodyPointX = x, bodyPointY = y)
 

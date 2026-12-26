@@ -63,6 +63,20 @@
                 tools:text="Lunar en brazo derecho" />
 
             <TextView
+                android:id="@+id/consultationText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:drawablePadding="6dp"
+                android:text="@string/map_mole_consultation"
+                android:textSize="14sp"
+                android:textColor="?attr/colorOnSurface"
+                android:textStyle="bold"
+                android:visibility="gone"
+                app:drawableStartCompat="@drawable/ic_consult_mark"
+                tools:visibility="visible" />
+
+            <TextView
                 android:id="@+id/moleDescription"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

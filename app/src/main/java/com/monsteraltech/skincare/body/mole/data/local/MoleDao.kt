@@ -72,6 +72,11 @@ interface MoleDao {
         ORDER BY updatedAtEpochMillis DESC, id ASC""")
     fun observeMoleList(userId: String, regionId: String?): Flow<List<MoleListEntry>>
 
+    /** Lo justo de cada foto para saber qué aconsejó, sin sus textos ni su imagen. */
+    @Query("""SELECT id, moleId, riskLevel, evolutionScore, createdAtEpochMillis, analysisMetadataJson
+        FROM mole_analyses WHERE userId = :userId""")
+    fun observeAdviceSources(userId: String): Flow<List<AdviceSource>>
+
     @Query("""SELECT COUNT(*) FROM mole_analyses a JOIN moles m ON m.id = a.moleId AND m.userId = a.userId
         WHERE m.id = :moleId AND m.userId = :userId""")
     fun observeHistoryChanges(userId: String, moleId: String): Flow<Int>

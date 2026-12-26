@@ -3,6 +3,7 @@ package com.monsteraltech.skincare.body.map
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -21,11 +22,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -68,6 +71,9 @@ private val EDGE = 16.dp
 /** Alto de una etiqueta con el nombre en dos líneas; por debajo de esta separación se pisarían. */
 private val LABEL_ROOM = 78.dp
 
+/** Lo que crece una etiqueta que además cuenta consultas pendientes. */
+private val CONSULT_LINE = 18.dp
+
 /** Por encima de este tamaño de letra las etiquetas no caben junto al cuerpo y pasan a lista. */
 internal const val MAX_LABEL_FONT_SCALE = 1.3f
 
@@ -86,13 +92,16 @@ internal data class FigurePlacement(val scale: Float, val left: Float, val top: 
 }
 
 /** Colocación del cuerpo entero con sus seis etiquetas a los lados, o null si no caben. */
-private fun labeledPlacement(width: Float, height: Float, density: Float, fontScale: Float): FigurePlacement? {
+private fun labeledPlacement(
+    width: Float, height: Float, density: Float, fontScale: Float, consultations: Boolean,
+): FigurePlacement? {
     if (fontScale >= MAX_LABEL_FONT_SCALE) return null
     val labels = (EDGE + LABEL_WIDTH + 8.dp).value * density
     // A la altura de las etiquetas de los brazos el cuerpo ocupa 100 unidades a cada lado del eje.
     val scale = min((height - 12 * density) / BodyFigure.bounds.height, (width / 2 - labels) / 100f)
         .coerceAtMost(MAX_OVERVIEW_SCALE * density)
-    if (scale * (ARM_LINE - HEAD_LINE) < LABEL_ROOM.value * density) return null
+    val room = if (consultations) LABEL_ROOM + CONSULT_LINE else LABEL_ROOM
+    if (scale * (ARM_LINE - HEAD_LINE) < room.value * density) return null
     return FigurePlacement.fit(BodyFigure.bounds, Rect(0f, 0f, width, height), scale)
 }
 
@@ -111,6 +120,9 @@ private const val MAX_MOON_UNITS = 13f
 
 /** Separación mínima entre lunas, en radios: deja sitio a la vecina y al número de un grupo. */
 private const val MOON_SPACING = 2.9f
+
+/** Por debajo de este tamaño la cruz de una consulta pendiente no se distinguiría. */
+private val MIN_CONSULT_MARK = 11.dp
 
 /** Por debajo de este radio el número de un grupo no se leería. */
 private val MIN_COUNTED_MOON = 7.dp
@@ -154,6 +166,9 @@ internal fun BodyMap(
     // La zona sigue resaltada mientras la vista vuelve al cuerpo entero.
     var lastZone by remember { mutableStateOf(openZone) }
     if (openZone != null) lastZone = openZone
+    // Al llegar los lunares el panel crece y el cuerpo encoge: esa primera colocación no se anima.
+    var settled by remember { mutableStateOf(false) }
+    LaunchedEffect(summary != null) { if (summary != null) { withFrameNanos {}; settled = true } }
     val placed = remember(summary, side) { summary?.placedOn(side).orEmpty() }
     val figure = stringResource(figureName(side))
     val description = if (placed.isEmpty()) figure
@@ -163,8 +178,9 @@ internal fun BodyMap(
         val density = LocalDensity.current
         val width = constraints.maxWidth.toFloat()
         val height = (constraints.maxHeight - with(density) { bottomInset.toPx() }).coerceAtLeast(1f)
-        val overview = remember(width, height, density, labels) {
-            (if (labels) labeledPlacement(width, height, density.density, density.fontScale) else null)
+        val consultations = summary?.toConsult.orEmpty().isNotEmpty()
+        val overview = remember(width, height, density, labels, consultations) {
+            (if (labels) labeledPlacement(width, height, density.density, density.fontScale, consultations) else null)
                 ?: FigurePlacement.fit(
                     BodyFigure.bounds.inflate(8f), Rect(0f, 0f, width, height), MAX_OVERVIEW_SCALE * density.density,
                 )
@@ -174,7 +190,7 @@ internal fun BodyMap(
         } ?: overview
 
         // Compose ya respeta el ajuste del sistema que quita las animaciones.
-        val glide = tween<Float>(500, easing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f))
+        val glide = if (settled) tween<Float>(500, easing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)) else snap()
         val scale by animateFloatAsState(target.scale, glide, label = "escala")
         val left by animateFloatAsState(target.left, glide, label = "izquierda")
         val top by animateFloatAsState(target.top, glide, label = "arriba")
@@ -249,8 +265,8 @@ internal fun BodyMap(
 }
 
 /** Si las etiquetas no caben, la pantalla muestra las zonas en una lista. */
-internal fun labelsFit(width: Float, height: Float, density: Float, fontScale: Float): Boolean =
-    labeledPlacement(width, height, density, fontScale) != null
+internal fun labelsFit(width: Float, height: Float, density: Float, fontScale: Float, consultations: Boolean): Boolean =
+    labeledPlacement(width, height, density, fontScale, consultations) != null
 
 /** Altura, dentro de la etiqueta, a la que sale su línea guía: el centro del nombre. */
 private val LABEL_LINE_Y = 15.dp
@@ -306,6 +322,9 @@ private fun DrawScope.drawMoonGroup(
     val radius = if (group.mole.due) baseRadius * 1.2f else baseRadius
     if (highlighted) drawCircle(colors.moon, radius + 5.dp.toPx(), center, style = Stroke(2.dp.toPx()))
     drawMoon(center, radius, group.mole.phase, group.mole.due, colors)
+    if (group.moles.any { it.consultation != null }) drawConsultMark(
+        center + Offset(radius * 0.8f, radius * 0.8f), max(baseRadius * 1.35f, MIN_CONSULT_MARK.toPx()), colors,
+    )
     if (group.moles.size == 1 || baseRadius < MIN_COUNTED_MOON.toPx()) return
     // El número no crece con la letra del sistema: con letra grande manda la lista de zonas.
     val style = TextStyle(colors.panelInk, 11.dp.toSp(), FontWeight.Bold)
@@ -335,7 +354,7 @@ private fun ZoneLabel(zone: ZoneSummary?, name: String, onClick: () -> Unit, mod
     }
 }
 
-/** Recuento de una zona y, si los hay, sus pendientes con la luna llena delante. */
+/** Recuento de una zona y, si los hay, los que toca revisar, con la luna llena, y los de consultar, con la cruz. */
 @Composable
 internal fun ZoneCounts(zone: ZoneSummary, color: Color, dueColor: Color) {
     Text(
@@ -348,6 +367,17 @@ internal fun ZoneCounts(zone: ZoneSummary, color: Color, dueColor: Color) {
     ) {
         MoonIcon(1f, due = true, size = 14.dp)
         Text(stringResource(R.string.map_due_count, zone.dueCount), color = dueColor, style = MapType.smallStrong)
+    }
+    if (zone.consultCount > 0) Row(
+        horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ConsultMark(14.dp)
+        // Junto al cuerpo no cabe «pendiente»; quien lo escucha sí lo oye.
+        val pending = pluralStringResource(R.plurals.map_consultations, zone.consultCount, zone.consultCount)
+        Text(
+            pluralStringResource(R.plurals.map_consultations_short, zone.consultCount, zone.consultCount),
+            Modifier.semantics { contentDescription = pending }, color = dueColor, style = MapType.smallStrong,
+        )
     }
 }
 

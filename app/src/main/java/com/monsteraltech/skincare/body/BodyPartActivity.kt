@@ -154,7 +154,8 @@ class BodyPartActivity : AppCompatActivity() {
                             showLoading(false)
                             moleAdapter.submitList(page.items.map { Mole(id = it.id, title = it.title,
                                 description = it.description, imageUrl = it.imageReference,
-                                analysisResult = it.analysisResult, analysisCount = it.analysisCount) })
+                                analysisResult = it.analysisResult, analysisCount = it.analysisCount,
+                                consultationPending = it.id in page.consultations) })
                             updateMoleCount(page.totalCount)
                             if (page.totalCount == 0) showEmptyState(true)
                             else if (page.matchingCount == 0) showNoResultsState(true)

@@ -45,6 +45,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -73,7 +74,7 @@ internal class Highlight(val moles: Set<String> = emptySet())
 private val PINNED_BUTTON_FROM = 440.dp
 
 /**
- * Lunares de una zona, los más atrasados primero. El botón para añadir otro queda siempre a la
+ * Lunares de una zona, en el orden de [ZoneSummary]. El botón para añadir otro queda siempre a la
  * vista, salvo en pantallas bajas o con letra muy grande, donde va al final de la lista.
  *
  * @param highlight lunares cuya luna se ha tocado en el mapa: pasan arriba, juntos y resaltados.
@@ -137,8 +138,15 @@ private fun AddMoleButton(zone: ZoneSummary, actions: ZoneActions) {
 private fun zoneStatus(zone: ZoneSummary): String {
     if (zone.count == 0) return stringResource(R.string.map_no_moles)
     val count = pluralStringResource(R.plurals.map_mole_count, zone.count, zone.count)
-    return if (zone.dueCount == 0) stringResource(R.string.map_zone_reviewed, count)
-    else stringResource(R.string.map_zone_due, count, zone.dueCount)
+    val photos = if (zone.dueCount == 0) count else stringResource(R.string.map_zone_due, count, zone.dueCount)
+    return when {
+        zone.consultCount > 0 -> stringResource(
+            R.string.map_zone_consult, photos,
+            pluralStringResource(R.plurals.map_consultations, zone.consultCount, zone.consultCount),
+        )
+        zone.dueCount == 0 -> stringResource(R.string.map_zone_reviewed, count)
+        else -> photos
+    }
 }
 
 @Composable
@@ -174,6 +182,15 @@ private fun MoleRow(mole: MappedMole, highlighted: Boolean, actions: ZoneActions
                 moleName(mole), color = colors.panelInk, style = MapType.rowTitle,
                 maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
+            if (mole.consultation != null) Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ConsultMark(16.dp)
+                Text(
+                    stringResource(R.string.map_mole_consultation), color = colors.panelInk,
+                    style = MapType.body.copy(fontWeight = FontWeight.Bold),
+                )
+            }
             Text(lastPhoto(mole), color = colors.panelInk, style = MapType.body)
             val photos = pluralStringResource(R.plurals.map_photo_count, mole.entry.analysisCount, mole.entry.analysisCount)
             Text(

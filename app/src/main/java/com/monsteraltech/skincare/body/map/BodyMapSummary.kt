@@ -1,5 +1,6 @@
 package com.monsteraltech.skincare.body.map
 
+import com.monsteraltech.skincare.analysis.Consultation
 import com.monsteraltech.skincare.body.domain.BodyPoint
 import com.monsteraltech.skincare.body.domain.BodyRegionId
 import com.monsteraltech.skincare.body.domain.BodySide
@@ -12,8 +13,13 @@ import java.time.temporal.ChronoUnit
 /**
  * Un lunar y el tiempo que lleva sin foto. La fase va de 0 (foto de hoy) a 1 (toca revisar):
  * mide tiempo, nunca riesgo.
+ *
+ * @property consultation el consejo de ir al dermatólogo que tiene sin atender. No cambia la luna:
+ * lleva su propia marca.
  */
-data class MappedMole(val entry: MoleListEntry, val daysSincePhoto: Int, val intervalDays: Int) {
+data class MappedMole(
+    val entry: MoleListEntry, val daysSincePhoto: Int, val intervalDays: Int, val consultation: Consultation? = null,
+) {
     val due: Boolean get() = daysSincePhoto >= intervalDays
     val phase: Float get() = (daysSincePhoto.toFloat() / intervalDays).coerceIn(0f, 1f)
 
@@ -22,22 +28,27 @@ data class MappedMole(val entry: MoleListEntry, val daysSincePhoto: Int, val int
 }
 
 /**
- * Lunares de una zona vista desde [side], los más atrasados primero. Los que no tienen lado salen
- * en las dos vistas; [otherSideCount] son los que solo se ven desde el lado contrario.
+ * Lunares de una zona vista desde [side]: primero los que tienen una consulta pendiente y después
+ * los más atrasados. Los que no tienen lado salen en las dos vistas; [otherSideCount] son los que
+ * solo se ven desde el lado contrario.
  */
 data class ZoneSummary(
     val region: BodyRegionId, val side: BodySide, val moles: List<MappedMole>, val otherSideCount: Int = 0,
 ) {
     val count: Int get() = moles.size
     val dueCount: Int get() = moles.count { it.due }
+    val consultCount: Int get() = moles.count { it.consultation != null }
 
     /** Lunar que representa a la zona en la lista, o null si está vacía. */
-    val mostOverdue: MappedMole? get() = moles.firstOrNull()
+    val mostOverdue: MappedMole? get() = moles.maxByOrNull { it.daysSincePhoto }
 }
 
 /** Estado del cuerpo en un día concreto. */
 data class BodyMapSummary(val intervalDays: Int, val moles: List<MappedMole>) {
     val due: List<MappedMole> = moles.filter { it.due }
+
+    /** Con una consulta pendiente, la más urgente primero. */
+    val toConsult: List<MappedMole> = moles.filter { it.consultation != null }.byConsultation()
 
     /** Con zona pero sin punto. Los que ni siquiera tienen zona se cuentan aparte, en la suya. */
     val unplaced: List<MappedMole> = moles.filter { it.point == null && it.entry.bodyRegionId != BodyRegionId.UNKNOWN }
@@ -45,7 +56,7 @@ data class BodyMapSummary(val intervalDays: Int, val moles: List<MappedMole>) {
 
     fun zone(region: BodyRegionId, side: BodySide): ZoneSummary {
         val (away, here) = zones[region].orEmpty().partition { it.entry.bodySide == side.opposite }
-        return ZoneSummary(region, side, here, away.size)
+        return ZoneSummary(region, side, here.byConsultation(), away.size)
     }
 
     /** Los que se dibujan al ver el cuerpo desde [side]. */
@@ -59,9 +70,12 @@ data class BodyMapSummary(val intervalDays: Int, val moles: List<MappedMole>) {
         get() = moles.firstOrNull()?.takeIf { due.isEmpty() }?.let { intervalDays - it.daysSincePhoto }
 
     companion object {
-        fun of(entries: List<MoleListEntry>, today: LocalDate, zone: ZoneId, intervalDays: Int): BodyMapSummary {
+        fun of(
+            entries: List<MoleListEntry>, today: LocalDate, zone: ZoneId, intervalDays: Int,
+            consultations: Map<String, Consultation> = emptyMap(),
+        ): BodyMapSummary {
             val interval = intervalDays.coerceAtLeast(1)
-            val mapped = entries.map { MappedMole(it, it.daysSincePhoto(today, zone), interval) }
+            val mapped = entries.map { MappedMole(it, it.daysSincePhoto(today, zone), interval, consultations[it.id]) }
             return BodyMapSummary(
                 interval,
                 mapped.sortedWith(compareByDescending<MappedMole> { it.daysSincePhoto }
@@ -69,6 +83,9 @@ data class BodyMapSummary(val intervalDays: Int, val moles: List<MappedMole>) {
                     .thenBy { it.entry.id }),
             )
         }
+
+        /** Las consultas pendientes, de más a menos urgente, y detrás el resto como estaba. */
+        private fun List<MappedMole>.byConsultation() = sortedByDescending { it.consultation?.advice?.step }
 
         /**
          * Días de calendario, como los cuenta una persona: una foto de anoche es de ayer. Una fecha

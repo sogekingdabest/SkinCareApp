@@ -107,7 +107,7 @@ class BodyMapViewModel @Inject constructor(
             review.filterNotNull(),
         ) { page, now ->
             loadedSource = current
-            UiState.Ready(BodyMapSummary.of(page.items, now.today, now.zone, now.intervalDays))
+            UiState.Ready(BodyMapSummary.of(page.items, now.today, now.zone, now.intervalDays, page.consultations))
         })
     }.catch { error ->
         if (error is CancellationException) throw error

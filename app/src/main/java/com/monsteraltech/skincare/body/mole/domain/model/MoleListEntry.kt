@@ -1,5 +1,6 @@
 package com.monsteraltech.skincare.body.mole.domain.model
 
+import com.monsteraltech.skincare.analysis.Consultation
 import com.monsteraltech.skincare.body.domain.BodyPoint
 import com.monsteraltech.skincare.body.domain.BodyRegionId
 import com.monsteraltech.skincare.body.domain.BodySide
@@ -26,6 +27,11 @@ data class MoleListEntry(
 }
 
 data class MoleListQuery(val text: String = "", val bodyRegionId: BodyRegionId? = null, val selector: Boolean = false)
-data class MoleListPage(val items: List<MoleListEntry>, val matchingCount: Int, val totalCount: Int) {
+
+/** @property consultations consejos de ir al dermatólogo aún sin atender, por lunar. */
+data class MoleListPage(
+    val items: List<MoleListEntry>, val matchingCount: Int, val totalCount: Int,
+    val consultations: Map<String, Consultation> = emptyMap()
+) {
     val hasMore get() = items.size < matchingCount
 }
