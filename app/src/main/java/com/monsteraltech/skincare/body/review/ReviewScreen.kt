@@ -56,9 +56,11 @@ import com.monsteraltech.skincare.body.domain.BodySide
 import com.monsteraltech.skincare.body.map.BodyMap
 import com.monsteraltech.skincare.body.map.BodyMapSummary
 import com.monsteraltech.skincare.body.map.BodyMapTheme
+import com.monsteraltech.skincare.body.map.ConsultLine
 import com.monsteraltech.skincare.body.map.LocalBodyMapColors
 import com.monsteraltech.skincare.body.map.MapType
 import com.monsteraltech.skincare.body.map.MappedMole
+import com.monsteraltech.skincare.body.map.MoleConsultCard
 import com.monsteraltech.skincare.body.map.MolePhoto
 import com.monsteraltech.skincare.body.map.MoonIcon
 import com.monsteraltech.skincare.body.map.drawMoon
@@ -85,6 +87,7 @@ private val PANEL_SHAPE = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
 internal class ReviewActions(
     val takePhoto: (MoleListEntry) -> Unit,
     val postpone: () -> Unit,
+    val openMole: (String) -> Unit,
     val resume: () -> Unit,
     val retry: () -> Unit,
     val leave: () -> Unit,
@@ -192,6 +195,7 @@ private fun StepPanel(mole: MappedMole, actions: ReviewActions) {
         Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
             Text(moleName(mole), Modifier.semantics { heading() }, color = colors.panelInk, style = MapType.sheetTitle,
                 maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (mole.consultation != null) ConsultLine()
             Text(placeOf(mole), color = colors.panelInk, style = MapType.body)
             Text(lastPhoto(mole, sayDue = false), color = colors.panelSoft, style = MapType.body)
         }
@@ -237,11 +241,14 @@ private fun Message(state: UiState, actions: ReviewActions) {
             MoonIcon(if (left == 0) 0.06f else 1f, due = left > 0, size = 88.dp)
             if (left == 0) {
                 val next = state.daysUntilNextReview
-                MessageText(stringResource(R.string.map_all_reviewed), reviewed,
-                    next?.let { pluralStringResource(R.plurals.map_next_review, it, it) })
+                MessageText(
+                    stringResource(if (state.toConsult.isEmpty()) R.string.map_all_reviewed else R.string.map_photos_up_to_date),
+                    reviewed, next?.let { pluralStringResource(R.plurals.map_next_review, it, it) })
+                Consultations(state.toConsult, actions)
                 MainButton(R.string.review_back_to_body, actions.leave)
             } else {
                 MessageText(pluralStringResource(R.plurals.map_review_title, left, left), moleNames(state.postponed), reviewed)
+                Consultations(state.toConsult, actions)
                 Column {
                     MainButton(R.string.review_resume, actions.resume)
                     TextButton(actions.leave, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
@@ -250,6 +257,14 @@ private fun Message(state: UiState, actions: ReviewActions) {
                 }
             }
         }
+    }
+}
+
+/** Lo que las fotos no resuelven, antes de irse. Cada una lleva a su lunar, donde se marca como atendida. */
+@Composable
+private fun Consultations(moles: List<MappedMole>, actions: ReviewActions) {
+    if (moles.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (mole in moles) MoleConsultCard(mole) { actions.openMole(mole.entry.id) }
     }
 }
 

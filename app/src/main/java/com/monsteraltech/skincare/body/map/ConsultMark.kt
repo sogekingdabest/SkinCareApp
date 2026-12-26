@@ -24,11 +24,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.monsteraltech.skincare.R
+import com.monsteraltech.skincare.analysis.Consultation
 import com.monsteraltech.skincare.body.mole.timeline.adviceColors
 
 /**
@@ -54,6 +57,18 @@ internal fun ConsultMark(size: Dp, modifier: Modifier = Modifier) {
     Canvas(modifier.size(size)) { drawConsultMark(center, this.size.minDimension, colors) }
 }
 
+/** La marca con su texto, para la ficha de un lunar. */
+@Composable
+internal fun ConsultLine() = Row(
+    horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
+) {
+    ConsultMark(16.dp)
+    Text(
+        stringResource(R.string.map_mole_consultation), color = LocalBodyMapColors.current.panelInk,
+        style = MapType.body.copy(fontWeight = FontWeight.Bold),
+    )
+}
+
 /**
  * Las consultas pendientes, por delante de lo que toca fotografiar. Con una sola lleva a su lunar,
  * que es donde se marca como atendida; con varias, a la zona de la más urgente.
@@ -61,27 +76,35 @@ internal fun ConsultMark(size: Dp, modifier: Modifier = Modifier) {
 @Composable
 internal fun ConsultBand(moles: List<MappedMole>, actions: BodyMapActions, modifier: Modifier = Modifier) {
     val first = moles.first()
-    val (container, ink) = adviceColors(first.consultation!!.advice.step)
+    val title = pluralStringResource(R.plurals.map_consultations, moles.size, moles.size)
+    ConsultCard(title, moleNames(moles), first.consultation!!, modifier) {
+        if (moles.size == 1) actions.zone.openMole(first.entry.id)
+        else actions.openZone(first.entry.bodyRegionId, first.entry.bodySide)
+    }
+}
+
+/** La consulta pendiente de un solo lunar. */
+@Composable
+internal fun MoleConsultCard(mole: MappedMole, modifier: Modifier = Modifier, onClick: () -> Unit) =
+    ConsultCard(stringResource(R.string.map_mole_consultation), moleName(mole), mole.consultation!!, modifier, onClick)
+
+@Composable
+private fun ConsultCard(title: String, detail: String, consultation: Consultation, modifier: Modifier, onClick: () -> Unit) {
+    val (container, ink) = adviceColors(consultation.advice.step)
     Row(
         modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .background(container)
-            .clickable(role = Role.Button) {
-                if (moles.size == 1) actions.zone.openMole(first.entry.id)
-                else actions.openZone(first.entry.bodyRegionId, first.entry.bodySide)
-            }
+            .clickable(role = Role.Button, onClick = onClick)
             .heightIn(min = 56.dp)
             .padding(start = 14.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         ConsultMark(24.dp)
         Column(Modifier.weight(1f)) {
-            Text(
-                pluralStringResource(R.plurals.map_consultations, moles.size, moles.size),
-                color = ink, style = MapType.rowTitle,
-            )
-            Text(moleNames(moles), color = ink, style = MapType.body, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(title, color = ink, style = MapType.rowTitle)
+            Text(detail, color = ink, style = MapType.body, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         Icon(painterResource(R.drawable.ic_map_chevron), contentDescription = null, tint = ink)
     }

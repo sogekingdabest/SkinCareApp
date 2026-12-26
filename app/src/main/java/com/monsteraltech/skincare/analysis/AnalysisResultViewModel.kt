@@ -128,7 +128,10 @@ class AnalysisResultViewModel @Inject constructor(
     private val _events = Channel<Event>(Channel.BUFFERED)
     val events: Flow<Event> = _events.receiveAsFlow()
 
-    data class SavedCapture(val moleId: String, val regionId: BodyRegionId, val existingMoleTitle: String? = null)
+    /** @property adviceToShow el lunar tiene una consulta pendiente de la que el resultado no pudo avisar. */
+    data class SavedCapture(
+        val moleId: String, val regionId: BodyRegionId, val existingMoleTitle: String? = null, val adviceToShow: Boolean = false
+    )
     private val _savedCapture = MutableStateFlow<SavedCapture?>(null)
     val savedCapture = _savedCapture.asStateFlow()
     private val _targetMole = MutableStateFlow<MoleData?>(null)
@@ -138,6 +141,7 @@ class AnalysisResultViewModel @Inject constructor(
         private set
     private var captureId = UUID.randomUUID().toString()
     private var captureOwner: String? = null
+    private var targetMoleId: String? = null
     private var analysisJob: Job? = null
     private var photoFile: File? = null
     private var analysisStarted = false
@@ -166,6 +170,7 @@ class AnalysisResultViewModel @Inject constructor(
         if (analysisStarted) return
         analysisStarted = true
         this.captureId = captureId
+        this.targetMoleId = targetMoleId
         captureOwner = activeProfile.ownerId
         val cancelledOnRestore = savedState.get<Boolean>("analysisCancelled") == true
         photoFile = File(photoPath)
@@ -386,7 +391,7 @@ class AnalysisResultViewModel @Inject constructor(
         recordedContext: com.monsteraltech.skincare.analysis.model.LesionMetadata? = null
     ) {
         if (_isSaving.value || _savedCapture.value != null) return
-        val result = validateForSave(requireTitle = true, title = title, bodyPart = bodyPart) ?: return
+        val result = validateForSave(newMole = true, title = title, bodyPart = bodyPart) ?: return
         val imageFile = photoFile ?: run {
             _events.trySend(Event.SaveFailed(null))
             return
@@ -446,7 +451,7 @@ class AnalysisResultViewModel @Inject constructor(
         recordedContext: com.monsteraltech.skincare.analysis.model.LesionMetadata? = null
     ) {
         if (_isSaving.value || _savedCapture.value != null) return
-        val result = validateForSave(requireTitle = false, title = title, bodyPart = bodyPart) ?: return
+        val result = validateForSave(newMole = false, title = title, bodyPart = bodyPart) ?: return
         val imageFile = photoFile ?: run {
             _events.trySend(Event.SaveFailed(null))
             return
@@ -479,14 +484,29 @@ class AnalysisResultViewModel @Inject constructor(
         check(activeProfile.ownerId == captureOwner) { "El perfil de la captura ha cambiado" }
         val saved = saveCapture.findSaved(captureId) ?: return false
         _savedCapture.value = SavedCapture(saved.mole.id, saved.mole.bodyRegionId ?: BodyRegionId.UNKNOWN,
-            saved.mole.title.takeIf { saved.mole.id != captureId })
+            saved.mole.title.takeIf { saved.mole.id != captureId }, hasAdviceToShow(saved.mole.id))
         _analysisState.value = AnalysisState.Idle
         return true
     }
 
-    /** Devuelve el resultado listo para guardar, o null si la validación falla (evento emitido). */
+    /**
+     * Si el lunar se ha elegido al guardar, el resultado no sabía cuál era y pudo decir «Sigue con tus
+     * fotos» con una consulta de otra foto pendiente. Si no se puede leer, la foto ya está guardada y no
+     * es un error: la lista a la que se vuelve también lo señala.
+     */
+    private suspend fun hasAdviceToShow(moleId: String): Boolean {
+        val owner = captureOwner
+        if (targetMoleId != null || moleId == captureId || owner == null) return false
+        val pending = saveCapture.getPendingConsultation(moleId, owner).getOrNull()
+        return pending != null && pending.photoId != captureId
+    }
+
+    /**
+     * Devuelve el resultado listo para guardar, o null si la validación falla (evento emitido). Un lunar
+     * que ya existe conserva su título y su zona: no hacen falta otra vez.
+     */
     private fun validateForSave(
-        requireTitle: Boolean,
+        newMole: Boolean,
         title: String,
         bodyPart: String
     ): MelanomaAIDetector.CombinedAnalysisResult? {
@@ -494,11 +514,11 @@ class AnalysisResultViewModel @Inject constructor(
             _events.trySend(Event.ValidationFailed(R.string.save_validation_login))
             return null
         }
-        if (requireTitle && title.isEmpty()) {
+        if (newMole && title.isEmpty()) {
             _events.trySend(Event.ValidationFailed(R.string.save_validation_title))
             return null
         }
-        if (bodyPart.isEmpty()) {
+        if (newMole && bodyPart.isEmpty()) {
             _events.trySend(Event.ValidationFailed(R.string.save_validation_body_part))
             return null
         }

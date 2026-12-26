@@ -69,7 +69,7 @@ class MoleSelectorDialog : DialogFragment() {
                         is MoleListViewModel.UiState.Ready -> {
                             val page = state.page
                             moleAdapter.updateSearchQuery(state.query)
-                            moleAdapter.submitList(page.items)
+                            moleAdapter.submitList(page.items.map { MoleSelectorAdapter.Row(it, it.id in page.consultations) })
                             binding.molesRecyclerView.visibility = if (page.items.isEmpty()) View.GONE else View.VISIBLE
                             binding.emptyStateContainer.visibility = if (page.items.isEmpty()) View.VISIBLE else View.GONE
                             binding.emptyStateText.text = if (page.totalCount == 0) getString(R.string.mole_selector_no_moles)

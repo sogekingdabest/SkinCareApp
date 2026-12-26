@@ -45,7 +45,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -182,15 +181,7 @@ private fun MoleRow(mole: MappedMole, highlighted: Boolean, actions: ZoneActions
                 moleName(mole), color = colors.panelInk, style = MapType.rowTitle,
                 maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
-            if (mole.consultation != null) Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
-            ) {
-                ConsultMark(16.dp)
-                Text(
-                    stringResource(R.string.map_mole_consultation), color = colors.panelInk,
-                    style = MapType.body.copy(fontWeight = FontWeight.Bold),
-                )
-            }
+            if (mole.consultation != null) ConsultLine()
             Text(lastPhoto(mole), color = colors.panelInk, style = MapType.body)
             val photos = pluralStringResource(R.plurals.map_photo_count, mole.entry.analysisCount, mole.entry.analysisCount)
             Text(

@@ -70,6 +70,19 @@
 
             </LinearLayout>
 
+            <TextView
+                android:id="@+id/consultationText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="4dp"
+                android:drawablePadding="6dp"
+                android:text="@string/map_mole_consultation"
+                android:textSize="14sp"
+                android:textColor="?attr/colorOnSurface"
+                android:textStyle="bold"
+                android:visibility="gone"
+                app:drawableStartCompat="@drawable/ic_consult_mark" />
+
             <!-- Description -->
             <TextView
                 android:id="@+id/moleDescription"
