@@ -154,6 +154,7 @@ class AnalysisResultActivity : AppCompatActivity() {
             saveCurrentObservation()
         }
         binding.assignToExistingMoleButton.setOnClickListener { showMoleSelectorDialog() }
+        MoleSelectorDialog.listen(this, ::saveToChosenMole)
         if (targetMoleId != null) {
             binding.saveButton.setText(R.string.save_follow_up)
             binding.assignToExistingMoleButton.visibility = View.GONE
@@ -692,36 +693,24 @@ class AnalysisResultActivity : AppCompatActivity() {
 
     private fun showMoleSelectorDialog() {
         if (recordedContextOrError() == null) return
-        val dialog = MoleSelectorDialog.newInstance()
-        dialog.setOnMoleSelectedListener { selectedMole ->
-            val recordedContext = recordedContextOrError() ?: return@setOnMoleSelectedListener
-            val title = binding.titleEditText.text.toString()
-            val description = binding.descriptionEditText.text.toString()
-            if (selectedMole != null) {
-                viewModel.saveToExistingMole(
-                    moleId = selectedMole.id,
-                    title = title,
-                    // La nota de la última foto pasa a ser la del lunar: en blanco borraría la que tiene.
-                    description = description.ifBlank { selectedMole.description },
-                    bodyPart = selectedBodyPart,
-                    bodyPartColorCode = bodyPartColorCode,
-                    bodyRegionId = selectedBodyRegionId,
-                    userInput = currentUserInputIfGiven(),
-                    recordedContext = recordedContext
-                )
-            } else {
-                viewModel.saveAsNewMole(
-                    title = title,
-                    description = description,
-                    bodyPart = selectedBodyPart,
-                    bodyPartColorCode = bodyPartColorCode,
-                    bodyRegionId = selectedBodyRegionId,
-                    userInput = currentUserInputIfGiven(),
-                    recordedContext = recordedContext
-                )
-            }
-        }
-        dialog.show(supportFragmentManager, MoleSelectorDialog.TAG)
+        MoleSelectorDialog().show(supportFragmentManager, MoleSelectorDialog.TAG)
+    }
+
+    private fun saveToChosenMole(mole: MoleSelectorDialog.Choice?) {
+        // Sin lunar elegido es el mismo guardado que el del botón principal: uno nuevo.
+        if (mole == null) return saveCurrentObservation()
+        val recordedContext = recordedContextOrError() ?: return
+        viewModel.saveToExistingMole(
+            moleId = mole.moleId,
+            title = binding.titleEditText.text.toString(),
+            // La nota de la última foto pasa a ser la del lunar: en blanco borraría la que tiene.
+            description = binding.descriptionEditText.text.toString().ifBlank { mole.description },
+            bodyPart = selectedBodyPart,
+            bodyPartColorCode = bodyPartColorCode,
+            bodyRegionId = selectedBodyRegionId,
+            userInput = currentUserInputIfGiven(),
+            recordedContext = recordedContext
+        )
     }
 
     private fun saveCurrentObservation() {
