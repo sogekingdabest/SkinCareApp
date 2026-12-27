@@ -29,7 +29,9 @@ import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.content.ContextCompat
+import androidx.core.view.doOnAttach
 import androidx.core.view.isVisible
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -45,10 +47,8 @@ import com.monsteraltech.skincare.camera.guidance.CaptureState
 import com.monsteraltech.skincare.camera.guidance.ExperimentalCapturePreferences
 import com.monsteraltech.skincare.camera.guidance.GuideState
 import com.monsteraltech.skincare.camera.guidance.SimplifiedGuidanceManager
-import com.monsteraltech.skincare.utils.InsetEdges
 import com.monsteraltech.skincare.utils.OpenCvLibrary
 import com.monsteraltech.skincare.utils.UIUtils
-import com.monsteraltech.skincare.utils.applySystemBarInsets
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
@@ -191,13 +191,7 @@ class CameraActivity : AppCompatActivity() {
         moleIndicator = findViewById(R.id.mole_detection_indicator)
         moleIndicatorText = findViewById(R.id.mole_detection_indicator_text)
 
-        // La preview ocupa toda la pantalla; los controles se separan de las barras del sistema.
-        findViewById<View>(R.id.quality_indicators_container)
-            .applySystemBarInsets(margin = InsetEdges(left = true, top = true))
-        guidanceMessageText.applySystemBarInsets(margin = InsetEdges.TOP_AND_HORIZONTAL)
-        captureStatusIndicator.applySystemBarInsets(margin = InsetEdges(top = true))
-        zoomControlsView.applySystemBarInsets(margin = InsetEdges.HORIZONTAL)
-        captureButton.applySystemBarInsets(margin = InsetEdges(bottom = true))
+        findViewById<ConstraintLayout>(R.id.camera_root).arrangeCameraControls(guidanceConfig.guideCircleRadiusFraction)
 
         guidanceOverlay = CaptureGuidanceOverlay(this)
         guidanceOverlay.updateConfig(guidanceConfig)
@@ -208,7 +202,6 @@ class CameraActivity : AppCompatActivity() {
         previousPhotoOverlay.alpha = PREVIOUS_PHOTO_ALPHA
         previousPhotoOverlay.outlineProvider = GuideCircleOutline(guidanceConfig.guideCircleRadiusFraction)
         previousPhotoOverlay.clipToOutline = true
-        previousPhotoToggle.applySystemBarInsets(margin = InsetEdges(top = true, right = true))
         previousPhotoToggle.setOnClickListener { followUpViewModel.togglePrevious() }
 
         captureButton.isEnabled = false
@@ -284,50 +277,54 @@ class CameraActivity : AppCompatActivity() {
         if (isCameraBound) return
         val cameraProviderFuture = ProcessCameraProvider.getInstance(this)
         cameraProviderFuture.addListener({
-            val provider = cameraProviderFuture.get()
-            cameraProvider = provider
-
-            val preview = Preview.Builder()
-                .setTargetRotation(previewView.display.rotation)
-                .build()
-                .also { it.surfaceProvider = previewView.surfaceProvider }
-
-            imageCapture = ImageCapture.Builder()
-                .setFlashMode(if (isFlashEnabled) ImageCapture.FLASH_MODE_ON else ImageCapture.FLASH_MODE_OFF)
-                .setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
-                .setTargetRotation(previewView.display.rotation)
-                .build()
-
-            val imageAnalyzer = ImageAnalysis.Builder()
-                .setTargetRotation(previewView.display.rotation)
-                .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-                .build()
-                .also { analyzer ->
-                    analyzer.setAnalyzer(cameraExecutor, frameProcessor::submit)
-                }
-
-            try {
-                frameProcessor.stop()
-                provider.unbindAll()
-                val camera = provider.bindToLifecycle(
-                    this,
-                    currentCameraSelector,
-                    preview,
-                    imageCapture,
-                    imageAnalyzer
-                )
-                boundCamera = camera
-                digitalZoomController.initialize(camera)
-                isCameraBound = true
-                currentGuidanceResult = null
-                captureButton.isEnabled = false
-                if (isOpenCvReady) frameProcessor.start()
-                Log.d(TAG, "Cámara iniciada con análisis en tiempo real")
-            } catch (e: Exception) {
-                Log.e(TAG, "Error iniciando cámara", e)
-                UIUtils.showErrorToast(this, getString(R.string.ui_error))
-            }
+            // Al girar deprisa, la vista puede no estar aún en la ventana o haber salido ya de ella.
+            previewView.doOnAttach { bindCamera(cameraProviderFuture.get()) }
         }, ContextCompat.getMainExecutor(this))
+    }
+
+    private fun bindCamera(provider: ProcessCameraProvider) {
+        cameraProvider = provider
+
+        val preview = Preview.Builder()
+            .setTargetRotation(previewView.display.rotation)
+            .build()
+            .also { it.surfaceProvider = previewView.surfaceProvider }
+
+        imageCapture = ImageCapture.Builder()
+            .setFlashMode(if (isFlashEnabled) ImageCapture.FLASH_MODE_ON else ImageCapture.FLASH_MODE_OFF)
+            .setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
+            .setTargetRotation(previewView.display.rotation)
+            .build()
+
+        val imageAnalyzer = ImageAnalysis.Builder()
+            .setTargetRotation(previewView.display.rotation)
+            .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+            .build()
+            .also { analyzer ->
+                analyzer.setAnalyzer(cameraExecutor, frameProcessor::submit)
+            }
+
+        try {
+            frameProcessor.stop()
+            provider.unbindAll()
+            val camera = provider.bindToLifecycle(
+                this,
+                currentCameraSelector,
+                preview,
+                imageCapture,
+                imageAnalyzer
+            )
+            boundCamera = camera
+            digitalZoomController.initialize(camera)
+            isCameraBound = true
+            currentGuidanceResult = null
+            captureButton.isEnabled = false
+            if (isOpenCvReady) frameProcessor.start()
+            Log.d(TAG, "Cámara iniciada con análisis en tiempo real")
+        } catch (e: Exception) {
+            Log.e(TAG, "Error iniciando cámara", e)
+            UIUtils.showErrorToast(this, getString(R.string.ui_error))
+        }
     }
 
     private fun updateUI(
