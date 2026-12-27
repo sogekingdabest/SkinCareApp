@@ -38,6 +38,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import com.monsteraltech.skincare.MainActivity
 import com.monsteraltech.skincare.R
 import com.monsteraltech.skincare.body.BodyPartActivity
+import com.monsteraltech.skincare.body.mole.MoleViewerArgs
 import com.monsteraltech.skincare.body.mole.dialog.MoleSelectorDialog
 import com.monsteraltech.skincare.body.mole.model.UserAbcdeInput
 import com.monsteraltech.skincare.body.mole.photoDate
@@ -209,8 +210,12 @@ class AnalysisResultActivity : AppCompatActivity() {
                             // ya dice que se ha guardado; un aviso flotante taparía sus botones.
                             if (saved.existingMoleTitle == null) startActivity(BodyPlacementActivity.intent(
                                 this@AnalysisResultActivity, saved.moleId, captureArgs?.side ?: BodySide.UNSPECIFIED, justSaved = true))
-                            else Toast.makeText(this@AnalysisResultActivity,
-                                getString(R.string.save_associated_success, saved.existingMoleTitle), Toast.LENGTH_SHORT).show()
+                            else {
+                                // Su página dice de qué foto viene el consejo y deja marcarlo como atendido.
+                                if (saved.adviceToShow) startActivity(MoleViewerArgs(saved.moleId).toIntent(this@AnalysisResultActivity))
+                                Toast.makeText(this@AnalysisResultActivity,
+                                    getString(R.string.save_associated_success, saved.existingMoleTitle), Toast.LENGTH_SHORT).show()
+                            }
                             captureArgs?.let { drafts.discard(it.captureId) }
                         }
                     }
@@ -360,6 +365,8 @@ class AnalysisResultActivity : AppCompatActivity() {
             binding.bodyPartTextView.visibility = View.GONE
             binding.bodyPartInputLayout.visibility = View.VISIBLE
         }
+        // Un lunar sin zona la recibe al situarlo en el cuerpo: la que se eligiera aquí no se guardaría.
+        binding.bodyPartContainer.isVisible = region != null || targetMoleId == null
     }
 
     private fun setupBodyPartSpinner() {
@@ -694,7 +701,8 @@ class AnalysisResultActivity : AppCompatActivity() {
                 viewModel.saveToExistingMole(
                     moleId = selectedMole.id,
                     title = title,
-                    description = description,
+                    // La nota de la última foto pasa a ser la del lunar: en blanco borraría la que tiene.
+                    description = description.ifBlank { selectedMole.description },
                     bodyPart = selectedBodyPart,
                     bodyPartColorCode = bodyPartColorCode,
                     bodyRegionId = selectedBodyRegionId,

@@ -52,9 +52,13 @@ class ReviewViewModel @Inject constructor(
         /** [mole] es el que toca, el número [position] de [turns], que dice cuáles están ya hechos. */
         data class Step(val mole: MappedMole, val position: Int, val turns: List<Boolean>) : UiState
 
-        /** No queda ninguno, o solo los que se han dejado para luego. */
+        /**
+         * No queda ninguno, o solo los que se han dejado para luego. [toConsult] son todos los lunares
+         * con una consulta pendiente, aunque no tocara fotografiarlos.
+         */
         data class Finished(
             val reviewed: List<MappedMole>, val postponed: List<MappedMole>, val daysUntilNextReview: Int?,
+            val toConsult: List<MappedMole> = emptyList(),
         ) : UiState
     }
 
@@ -94,7 +98,9 @@ class ReviewViewModel @Inject constructor(
         val owner = profile.ownerId?.takeIf(String::isNotBlank) ?: throw SecurityException("Perfil no disponible")
         emitAll(combine(
             moles.observeMoles(owner, MoleListQuery(), Int.MAX_VALUE), day.filterNotNull(), postponed,
-        ) { page, day, later -> state(BodyMapSummary.of(page.items, day.today, day.zone, day.intervalDays), later) })
+        ) { page, day, later ->
+            state(BodyMapSummary.of(page.items, day.today, day.zone, day.intervalDays, page.consultations), later)
+        })
     }.catch { error ->
         if (error is CancellationException) throw error
         emit(UiState.Failed(error is SecurityException))
@@ -109,7 +115,7 @@ class ReviewViewModel @Inject constructor(
         val current = turns.indexOfFirst { it.due && it.entry.id !in later }
         if (current >= 0) return UiState.Step(turns[current], current + 1, turns.map { !it.due })
         val (left, done) = turns.partition { it.due }
-        return UiState.Finished(done, left, summary.daysUntilNextReview)
+        return UiState.Finished(done, left, summary.daysUntilNextReview, summary.toConsult)
     }
 
     private companion object {

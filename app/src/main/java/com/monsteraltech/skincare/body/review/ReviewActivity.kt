@@ -9,6 +9,7 @@ import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.monsteraltech.skincare.body.mole.MoleViewerArgs
 import com.monsteraltech.skincare.body.mole.domain.model.MoleListEntry
 import com.monsteraltech.skincare.camera.CameraActivity
 import com.monsteraltech.skincare.camera.MoleCaptureContract
@@ -27,6 +28,7 @@ class ReviewActivity : AppCompatActivity() {
         enableEdgeToEdge()
         val actions = ReviewActions(
             takePhoto = { startActivity(captureIntent(it)) }, postpone = viewModel::postpone,
+            openMole = { startActivity(MoleViewerArgs(it).toIntent(this)) },
             resume = viewModel::resume, retry = viewModel::retry, leave = ::finish,
         )
         setContent {

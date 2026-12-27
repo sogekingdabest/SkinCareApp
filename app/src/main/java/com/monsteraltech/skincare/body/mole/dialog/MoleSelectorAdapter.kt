@@ -6,6 +6,7 @@ import android.text.Spanned
 import android.text.style.StyleSpan
 import android.view.LayoutInflater
 import android.view.ViewGroup
+import androidx.core.view.isVisible
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
@@ -19,7 +20,8 @@ import java.text.SimpleDateFormat
 import java.util.Locale
 class MoleSelectorAdapter(
     private val onMoleClick: (MoleListEntry) -> Unit
-) : ListAdapter<MoleListEntry, MoleSelectorAdapter.MoleViewHolder>(MoleDiffCallback()) {
+) : ListAdapter<MoleSelectorAdapter.Row, MoleSelectorAdapter.MoleViewHolder>(MoleDiffCallback()) {
+    data class Row(val mole: MoleListEntry, val consultationPending: Boolean)
     private var searchQuery: String = ""
     fun updateSearchQuery(query: String) {
         searchQuery = query.lowercase()
@@ -40,8 +42,10 @@ class MoleSelectorAdapter(
         private val onMoleClick: (MoleListEntry) -> Unit
     ) : RecyclerView.ViewHolder(binding.root) {
         private val dateFormat = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault())
-        fun bind(mole: MoleListEntry, searchQuery: String = "") {
+        fun bind(row: Row, searchQuery: String = "") {
+            val mole = row.mole
             binding.apply {
+                consultationText.isVisible = row.consultationPending
                 moleTitle.text = highlightSearchTerm(mole.title, searchQuery)
                 moleBodyPart.text = highlightSearchTerm(BodyRegions.label(root.context, mole.bodyRegionId, mole.bodyPart), searchQuery)
                 moleDescription.text = if (mole.description.isNotEmpty()) {
@@ -54,7 +58,9 @@ class MoleSelectorAdapter(
                 root.setOnClickListener {
                     onMoleClick(mole)
                 }
+                val pending = if (row.consultationPending) "${root.context.getString(R.string.map_mole_consultation)}, " else ""
                 root.contentDescription = "Lunar ${mole.title} en ${BodyRegions.label(root.context, mole.bodyRegionId, mole.bodyPart)}, " +
+                        pending +
                         "${mole.analysisCount} análisis, " +
                         "último análisis ${formatLastAnalysisDate(mole)}"
             }
@@ -110,11 +116,11 @@ class MoleSelectorAdapter(
             }
         }
     }
-    private class MoleDiffCallback : DiffUtil.ItemCallback<MoleListEntry>() {
-        override fun areItemsTheSame(oldItem: MoleListEntry, newItem: MoleListEntry): Boolean {
-            return oldItem.id == newItem.id
+    private class MoleDiffCallback : DiffUtil.ItemCallback<Row>() {
+        override fun areItemsTheSame(oldItem: Row, newItem: Row): Boolean {
+            return oldItem.mole.id == newItem.mole.id
         }
-        override fun areContentsTheSame(oldItem: MoleListEntry, newItem: MoleListEntry): Boolean {
+        override fun areContentsTheSame(oldItem: Row, newItem: Row): Boolean {
             return oldItem == newItem
         }
     }

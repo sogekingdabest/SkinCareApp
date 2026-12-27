@@ -73,17 +73,19 @@ class AnalysisResultViewModelTest {
         coEvery { moleRepository.findSavedCapture(any()) } coAnswers { savedReceipt }
         coEvery { moleRepository.getMoleById(any(), any()) } coAnswers { Result.success(MoleData(id = arg(1))) }
         coEvery { moleRepository.getPendingConsultation(any(), any()) } returns Result.success(null)
-        viewModel = AnalysisResultViewModel(
-            context,
-            SaveAnalyzedCapture(context, moleRepository, AnalysisRecordFactory(AnalysisReportFormatter())),
-            activeProfile,
-            getBaselineObservation,
-            comparisonPreparer,
-            dispatcher,
-            runner,
-            decoder
-        )
+        viewModel = newViewModel()
     }
+
+    private fun newViewModel() = AnalysisResultViewModel(
+        context,
+        SaveAnalyzedCapture(context, moleRepository, AnalysisRecordFactory(AnalysisReportFormatter())),
+        activeProfile,
+        getBaselineObservation,
+        comparisonPreparer,
+        UnconfinedTestDispatcher(),
+        runner,
+        decoder
+    )
 
     @After
     fun tearDown() {
@@ -384,10 +386,33 @@ class AnalysisResultViewModelTest {
 
         viewModel.saveToExistingMole(
             mole = MoleData(id = "m-1", title = "Lunar hombro"),
-            title = "", description = "", bodyPart = "Torso", bodyPartColorCode = null, userInput = null
+            title = "", description = "", bodyPart = "", bodyPartColorCode = null, userInput = null
         )
 
         assertEquals("m-1", viewModel.savedCapture.value!!.moleId)
+        assertEquals(false, viewModel.savedCapture.value!!.adviceToShow)
+    }
+
+    @Test
+    fun `al asociar a un lunar con una consulta de otra foto pendiente se avisa despues de guardar`() = runTest {
+        val id = "6e465812-dd0a-47da-b4cb-bb945cc40119"
+        savedReceipt = MoleRepository.CurrentAnalysis(MoleData(id = "m-1"),
+            com.monsteraltech.skincare.body.mole.model.AnalysisData(id = id, moleId = "m-1"))
+        fun adviceToShow(pending: Result<Consultation?>, knownFromTheStart: Boolean = false): Boolean {
+            coEvery { moleRepository.getPendingConsultation("user-1", "m-1") } returns pending
+            val model = newViewModel()
+            model.startAnalysis("missing.jpg", false, targetMoleId = "m-1".takeIf { knownFromTheStart }, captureId = id)
+            return model.savedCapture.value!!.adviceToShow
+        }
+        fun from(photo: String) = Result.success(
+            Consultation(photo, java.time.Instant.EPOCH, Advice(NextStep.CONSULT_SOON), seenAt = null, listOf(photo)))
+
+        assertEquals(true, adviceToShow(from("otra foto")))
+        // Lo que pide esta misma foto ya lo dijo el resultado, y lo de un lunar ya elegido, también.
+        assertEquals(false, adviceToShow(from(id)))
+        assertEquals(false, adviceToShow(from("otra foto"), knownFromTheStart = true))
+        // La foto ya está guardada: no poder leerlo no es un fallo al guardar.
+        assertEquals(false, adviceToShow(Result.failure(IllegalStateException("sin leer"))))
     }
 
     @Test

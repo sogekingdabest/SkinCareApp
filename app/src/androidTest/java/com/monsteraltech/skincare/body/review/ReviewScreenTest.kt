@@ -6,21 +6,27 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.monsteraltech.skincare.analysis.Advice
+import com.monsteraltech.skincare.analysis.Consultation
+import com.monsteraltech.skincare.analysis.NextStep
 import com.monsteraltech.skincare.body.domain.BodyPoint
 import com.monsteraltech.skincare.body.domain.BodyRegionId
 import com.monsteraltech.skincare.body.domain.BodySide
 import com.monsteraltech.skincare.body.map.MappedMole
 import com.monsteraltech.skincare.body.mole.domain.model.MoleListEntry
 import com.monsteraltech.skincare.body.review.ReviewViewModel.UiState
+import java.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -66,6 +72,23 @@ class ReviewScreenTest {
         assertEquals(listOf("leave"), calls)
     }
 
+    @Test fun pendingConsultationsAreSaidInTheStepAndOpenTheirMoleAtTheEnd() {
+        val pending = Consultation("foto", Instant.EPOCH, Advice(NextStep.CONSULT_SOON), null, listOf("foto"))
+        val shoulder = mole("Escápula", 9).copy(consultation = pending)
+        show(UiState.Step(shoulder, 1, listOf(false)))
+        compose.onNodeWithText("Consulta pendiente").assertIsDisplayed()
+        state = UiState.Step(mole("Codo", 8), 1, listOf(false))
+        compose.onNodeWithText("Consulta pendiente").assertDoesNotExist()
+
+        state = UiState.Finished(listOf(mole("Codo", 0)), emptyList(), 7, listOf(shoulder, mole("Muslo", 2).copy(consultation = pending)))
+        compose.onNodeWithText("Tus fotos están al día").assertIsDisplayed()
+        compose.onNodeWithText("Todo revisado").assertDoesNotExist()
+        compose.onAllNodesWithText("Consulta pendiente").assertCountEquals(2)
+        compose.onNodeWithText("Escápula").performClick()
+        compose.onNodeWithText("Muslo").performClick()
+        assertEquals(listOf("open:Escápula", "open:Muslo"), calls)
+    }
+
     @Test fun postponedMolesAreNamedAtTheEndAndCanBeResumed() {
         show(UiState.Finished(listOf(mole("Codo", 0)), listOf(mole("Muslo", 30)), null))
         compose.onNodeWithText("1 lunar por revisar").assertIsDisplayed()
@@ -97,6 +120,7 @@ class ReviewScreenTest {
         state = initial
         val actions = ReviewActions(
             takePhoto = { calls += "photo:${it.title}" }, postpone = { calls += "postpone" },
+            openMole = { calls += "open:$it" },
             resume = { calls += "resume" }, retry = { calls += "retry" }, leave = { calls += "leave" },
         )
         compose.setContent {

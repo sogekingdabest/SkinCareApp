@@ -4,6 +4,9 @@ import androidx.lifecycle.SavedStateHandle
 import com.monsteraltech.skincare.account.AccountProfileRepository
 import com.monsteraltech.skincare.account.AccountResult
 import com.monsteraltech.skincare.account.AccountSettings
+import com.monsteraltech.skincare.analysis.Advice
+import com.monsteraltech.skincare.analysis.Consultation
+import com.monsteraltech.skincare.analysis.NextStep
 import com.monsteraltech.skincare.body.domain.BodyRegionId
 import com.monsteraltech.skincare.body.mole.domain.model.MoleListEntry
 import com.monsteraltech.skincare.body.mole.domain.model.MoleListPage
@@ -99,6 +102,18 @@ class ReviewViewModelTest {
         assertEquals(step("codo", 3, false, true, false), model.summary())
         val restored = start(SavedStateHandle(saved.keys().associateWith { saved.get<Any>(it) }))
         assertEquals(step("codo", 3, false, true, false), restored.summary())
+    }
+
+    @Test fun `pending consultations are named in their step and all of them at the end`() = runTest(dispatcher) {
+        fun pending(step: NextStep) = Consultation("foto", now, Advice(step), seenAt = null, listOf("foto"))
+        val consultations = mapOf("muslo" to pending(NextStep.CONSULT), "reciente" to pending(NextStep.CONSULT_NOW))
+        every { repository.observeMoles(any(), any(), any()) } answers { entries.map { MoleListPage(it, it.size, it.size, consultations) } }
+        val model = start()
+        // No cambian el orden de la revisión, que va por el tiempo sin foto.
+        assertEquals(step("muslo", 1, false, false, false), model.summary())
+        assertEquals(NextStep.CONSULT, (model.uiState.value as UiState.Step).mole.consultation?.advice?.step)
+        photograph("muslo"); photograph("sien"); photograph("codo")
+        assertEquals(listOf("reciente", "muslo"), (model.uiState.value as UiState.Finished).toConsult.map { it.entry.id })
     }
 
     @Test fun `with nothing due it ends without having reviewed anything`() = runTest(dispatcher) {
