@@ -405,25 +405,13 @@
     <string name="logout_loading">Cerrando sesión…</string>
 
     <!-- Strings para selector de lunares -->
-    <string name="mole_selector_title">Seleccionar Lunar Existente</string>
-    <string name="mole_selector_description">Elige un lunar existente para asociar este análisis o crea uno nuevo</string>
-    <string name="mole_selector_search_hint">Buscar por nombre, parte del cuerpo...</string>
-    <string name="mole_selector_create_new">Crear Nuevo Lunar</string>
-    <string name="mole_selector_cancel">Cancelar</string>
-    <string name="mole_selector_no_moles">No tienes lunares guardados aún.\nCrea tu primer lunar usando el botón de abajo.</string>
-    <string name="mole_selector_no_results">No se encontraron lunares que coincidan con tu búsqueda.</string>
-    <string name="mole_selector_results_count">%d lunares encontrados</string>
-    <string name="mole_selector_search_results_count">%1$d de %2$d lunares encontrados</string>
-    <string name="mole_selector_no_search_results">No se encontraron lunares que coincidan con \"%s\"</string>
+    <string name="mole_selector_title">Elige el lunar</string>
+    <string name="mole_selector_search_hint">Nombre o zona</string>
     <string name="mole_selector_clear_search">Limpiar búsqueda</string>
-    <string name="mole_selector_search_suggestions">Prueba buscar por: nombre del lunar, parte del cuerpo, fecha o número de análisis</string>
-    <string name="mole_selector_loading_error">Error al cargar lunares</string>
-    <string name="mole_selector_user_not_authenticated">Usuario no autenticado</string>
-    <string name="mole_analysis_count">%d análisis</string>
-    <string name="mole_last_analysis">Último: %s</string>
-    <string name="mole_created_date">Creado: %s</string>
-    <string name="mole_no_previous_analysis">Sin análisis previos</string>
-    <string name="mole_no_description">Sin descripción</string>
+    <string name="mole_selector_matches">%1$d de %2$s</string>
+    <string name="mole_selector_last_photo">%1$s · Última:\u00A0%2$s</string>
+    <string name="mole_selector_no_moles">Aún no tienes lunares guardados.</string>
+    <string name="mole_selector_cancel">Cancelar</string>
 
     <!-- Strings para manejo de errores -->
     <string name="error_network_connection">Sin conexión a internet. Verifica tu conexión y vuelve a intentar.</string>

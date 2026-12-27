@@ -46,6 +46,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.bumptech.glide.Glide
@@ -72,6 +73,10 @@ internal class Highlight(val moles: Set<String> = emptySet())
 /** Con menos alto que este, medido a tamaño de letra normal, un botón fijo casi taparía la lista. */
 private val PINNED_BUTTON_FROM = 440.dp
 
+/** Si con [height] cabe un botón fijo bajo una lista; si no, va al final de ella. */
+@Composable
+internal fun fitsPinnedButton(height: Dp): Boolean = height / LocalDensity.current.fontScale >= PINNED_BUTTON_FROM
+
 /**
  * Lunares de una zona, en el orden de [ZoneSummary]. El botón para añadir otro queda siempre a la
  * vista, salvo en pantallas bajas o con letra muy grande, donde va al final de la lista.
@@ -85,7 +90,7 @@ internal fun ZoneContent(
     val colors = LocalBodyMapColors.current
     val name = stringResource(regionName(zone.region, zone.side))
     val windowHeight = LocalWindowInfo.current.containerSize.height
-    val pinButton = with(LocalDensity.current) { windowHeight.toDp() / fontScale } >= PINNED_BUTTON_FROM
+    val pinButton = fitsPinnedButton(with(LocalDensity.current) { windowHeight.toDp() })
     // Sin zona conocida no hay dónde añadir: esos lunares vienen de versiones antiguas.
     val canAdd = zone.region != BodyRegionId.UNKNOWN
     Column(modifier.semantics { paneTitle = name }) {

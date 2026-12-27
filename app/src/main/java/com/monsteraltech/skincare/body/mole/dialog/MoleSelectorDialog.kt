@@ -1,106 +1,89 @@
 package com.monsteraltech.skincare.body.mole.dialog
 
-import android.app.Dialog
+import android.content.res.Configuration
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.text.Editable
-import android.text.TextWatcher
+import android.view.WindowManager
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.core.view.WindowCompat
 import androidx.fragment.app.DialogFragment
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.ViewModelProvider
-import androidx.lifecycle.lifecycleScope
-import androidx.lifecycle.repeatOnLifecycle
-import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.fragment.app.FragmentActivity
+import androidx.fragment.app.setFragmentResult
+import androidx.fragment.app.viewModels
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.monsteraltech.skincare.R
 import com.monsteraltech.skincare.body.mole.MoleListViewModel
-import com.monsteraltech.skincare.body.mole.domain.model.MoleListEntry
-import com.monsteraltech.skincare.databinding.DialogMoleSelectorBinding
 import dagger.hilt.android.AndroidEntryPoint
-import kotlinx.coroutines.launch
 
+/** Elige en qué lunar se guarda una foto. Ocupa toda la pantalla: con letra grande, un recuadro no daba para la lista. */
 @AndroidEntryPoint
 class MoleSelectorDialog : DialogFragment() {
-    private var _binding: DialogMoleSelectorBinding? = null
-    private val binding get() = _binding!!
-    private val viewModel by lazy { ViewModelProvider(this)[MoleListViewModel::class.java] }
-    private lateinit var moleAdapter: MoleSelectorAdapter
-    private var onMoleSelectedListener: ((MoleListEntry?) -> Unit)? = null
-    companion object {
-        const val TAG = "MoleSelectorDialog"
-        fun newInstance() = MoleSelectorDialog()
+    /** El lunar elegido y la nota que ya tiene. */
+    class Choice(val moleId: String, val description: String)
+
+    private val viewModel: MoleListViewModel by viewModels()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setStyle(STYLE_NO_TITLE, R.style.Theme_SkinCare_TFM)
     }
-    override fun onCreateDialog(savedInstanceState: Bundle?): Dialog = super.onCreateDialog(savedInstanceState).also {
-        it.window?.setBackgroundDrawableResource(android.R.color.transparent)
-    }
+
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
-        _binding = DialogMoleSelectorBinding.inflate(inflater, container, false)
-        return binding.root
-    }
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        super.onViewCreated(view, savedInstanceState)
-        moleAdapter = MoleSelectorAdapter { selected -> onMoleSelectedListener?.invoke(selected); dismiss() }
-        binding.molesRecyclerView.layoutManager = LinearLayoutManager(requireContext())
-        binding.molesRecyclerView.adapter = moleAdapter
-        binding.searchEditText.setText(viewModel.query)
-        binding.searchEditText.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { viewModel.search(s?.toString().orEmpty()) }
-            override fun afterTextChanged(s: Editable?) = Unit
-        })
-        binding.createNewMoleButton.setOnClickListener { onMoleSelectedListener?.invoke(null); dismiss() }
-        binding.cancelButton.setOnClickListener { dismiss() }
-        binding.clearSearchButton.setOnClickListener { binding.searchEditText.text?.clear() }
-        binding.loadMoreButton.setOnClickListener {
-            if (viewModel.uiState.value is MoleListViewModel.UiState.Failed) viewModel.retry() else viewModel.loadMore()
-        }
-        viewLifecycleOwner.lifecycleScope.launch {
-            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                viewModel.start(selector = true)
-                viewModel.uiState.collect { state ->
-                    binding.progressBar.visibility = if (state is MoleListViewModel.UiState.Loading) View.VISIBLE else View.GONE
-                    when (state) {
-                        MoleListViewModel.UiState.Loading -> {
-                            binding.molesRecyclerView.visibility = View.GONE
-                            binding.emptyStateContainer.visibility = View.GONE
-                            binding.loadMoreButton.visibility = View.GONE
-                        }
-                        is MoleListViewModel.UiState.Ready -> {
-                            val page = state.page
-                            moleAdapter.updateSearchQuery(state.query)
-                            moleAdapter.submitList(page.items.map { MoleSelectorAdapter.Row(it, it.id in page.consultations) })
-                            binding.molesRecyclerView.visibility = if (page.items.isEmpty()) View.GONE else View.VISIBLE
-                            binding.emptyStateContainer.visibility = if (page.items.isEmpty()) View.VISIBLE else View.GONE
-                            binding.emptyStateText.text = if (page.totalCount == 0) getString(R.string.mole_selector_no_moles)
-                                else getString(R.string.mole_selector_no_search_results, state.query)
-                            binding.resultCountText.text = if (state.query.isBlank()) getString(R.string.mole_selector_results_count, page.matchingCount)
-                                else getString(R.string.mole_selector_search_results_count, page.matchingCount, page.totalCount)
-                            binding.searchActiveIndicator.visibility = if (state.query.isBlank()) View.GONE else View.VISIBLE
-                            binding.clearSearchButton.visibility = if (state.query.isBlank()) View.GONE else View.VISIBLE
-                            binding.loadMoreButton.visibility = if (page.hasMore) View.VISIBLE else View.GONE
-                            binding.loadMoreButton.text = getString(R.string.list_load_more, page.items.size, page.matchingCount)
-                        }
-                        is MoleListViewModel.UiState.Failed -> {
-                            binding.molesRecyclerView.visibility = View.GONE
-                            binding.emptyStateContainer.visibility = View.VISIBLE
-                            binding.emptyStateText.setText(if (state.authentication) R.string.error_authentication else R.string.list_load_error)
-                            binding.loadMoreButton.visibility = View.VISIBLE
-                            binding.loadMoreButton.setText(R.string.list_retry)
-                        }
-                    }
-                }
+        val actions = MoleSelectorActions(
+            search = viewModel::search,
+            choose = { finishWith(Choice(it.id, it.description)) },
+            createNew = { finishWith(null) },
+            loadMore = viewModel::loadMore, retry = viewModel::retry, leave = ::dismiss,
+        )
+        return ComposeView(requireContext()).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                val state by viewModel.uiState.collectAsStateWithLifecycle()
+                MoleSelectorScreen(state, viewModel.query, actions)
             }
         }
     }
-    fun setOnMoleSelectedListener(listener: (MoleListEntry?) -> Unit) { onMoleSelectedListener = listener }
-    override fun onDestroyView() {
-        binding.molesRecyclerView.adapter = null
-        super.onDestroyView()
-        _binding = null
-    }
+
     override fun onStart() {
         super.onStart()
-        dialog?.window?.setLayout((resources.displayMetrics.widthPixels * 0.9).toInt(), (resources.displayMetrics.heightPixels * 0.8).toInt())
+        viewModel.start(selector = true)
+        val window = dialog?.window ?: return
+        WindowCompat.enableEdgeToEdge(window)
+        // Hasta Android 10, el teclado solo se mide si la ventana pide encoger.
+        @Suppress("DEPRECATION")
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        val night = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = !night
+            isAppearanceLightNavigationBars = !night
+        }
+    }
+
+    private fun finishWith(choice: Choice?) {
+        setFragmentResult(RESULT, Bundle().apply {
+            putString(MOLE_ID, choice?.moleId)
+            putString(DESCRIPTION, choice?.description)
+        })
+        dismiss()
+    }
+
+    companion object {
+        const val TAG = "MoleSelectorDialog"
+        private const val RESULT = "mole_selector"
+        private const val MOLE_ID = "mole_id"
+        private const val DESCRIPTION = "description"
+
+        /**
+         * Recibe la elección; null es guardar en un lunar nuevo. Hay que llamarla al crear la pantalla:
+         * así llega también si se ha recreado, al girar el móvil, con el selector abierto.
+         */
+        fun listen(activity: FragmentActivity, onChosen: (Choice?) -> Unit) =
+            activity.supportFragmentManager.setFragmentResultListener(RESULT, activity) { _, result ->
+                onChosen(result.getString(MOLE_ID)?.let { Choice(it, result.getString(DESCRIPTION).orEmpty()) })
+            }
     }
 }

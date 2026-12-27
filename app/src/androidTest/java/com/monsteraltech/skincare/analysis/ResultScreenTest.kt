@@ -1,14 +1,18 @@
 package com.monsteraltech.skincare.analysis
 
 import android.app.Activity
-import android.app.Dialog
 import android.graphics.Bitmap
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.core.view.ViewCompat
 import androidx.core.view.children
-import androidx.fragment.app.DialogFragment
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -19,7 +23,6 @@ import com.monsteraltech.skincare.body.domain.BodyRegionId
 import com.monsteraltech.skincare.body.mole.MoleViewerArgs
 import com.monsteraltech.skincare.body.mole.data.local.LocalMoleMapper
 import com.monsteraltech.skincare.body.mole.data.local.LocalObservationStore
-import com.monsteraltech.skincare.body.mole.dialog.MoleSelectorDialog
 import com.monsteraltech.skincare.body.mole.model.AnalysisData
 import com.monsteraltech.skincare.body.mole.model.MoleData
 import com.monsteraltech.skincare.body.mole.timeline.MoleTimelineActivity
@@ -38,12 +41,14 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
 /** El resultado abre con el cambio y qué hacer; las cifras quedan plegadas y nada habla de riesgo. */
 @RunWith(AndroidJUnit4::class)
 class ResultScreenTest {
+    @get:Rule val compose = createEmptyComposeRule()
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val app = EntryPointAccessors.fromApplication(context, TestingDependencies::class.java)
     private val moleId = UUID.randomUUID().toString()
@@ -133,18 +138,13 @@ class ResultScreenTest {
             // Sin saber de qué lunar es, el resultado no puede avisar.
             scenario.awaitTitle("Sin foto anterior")
             scenario.onActivity { it.findViewById<View>(R.id.assignToExistingMoleButton).performClick() }
-            waitFor("el selector") {
-                scenario.selector { it.findViewById<TextView>(R.id.searchEditText).text = title }
-            }
-            waitFor("el lunar en el selector") {
-                scenario.selector { list ->
-                    // La búsqueda se conforma con una palabra: pueden salir otros del dispositivo.
-                    val row = list.findViewById<ViewGroup>(R.id.molesRecyclerView).children
-                        .find { it.findViewById<TextView>(R.id.moleTitle).text.toString() == title } ?: return@selector false
-                    assertTrue(row.findViewById<View>(R.id.consultationText).isShown)
-                    row.performClick()
-                }
-            }
+            compose.waitUntil(WAIT_MILLIS) { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNode(hasSetTextAction()).performTextInput(title)
+            // Girar el móvil con el selector abierto no pierde ni la búsqueda ni la elección.
+            scenario.recreate()
+            val row = hasText(title) and hasText("Consulta pendiente") and hasClickAction()
+            compose.waitUntil(WAIT_MILLIS) { compose.onAllNodes(row).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNode(row).performClick()
             waitFor("la página del lunar") {
                 resumed()?.let { it is MoleTimelineActivity && it.intent.getStringExtra(MoleViewerArgs.EXTRA_MOLE_ID) == moleId } == true
             }
@@ -195,16 +195,6 @@ class ResultScreenTest {
         } finally { app.drafts().discard(draft.id) }
     }
 
-    /** Falso si el selector no está abierto o lo que se busca en él aún no ha salido. */
-    private fun ActivityScenario<AnalysisResultActivity>.selector(use: (Dialog) -> Any?): Boolean {
-        var result: Any? = false
-        onActivity { activity ->
-            val open = activity.supportFragmentManager.findFragmentByTag(MoleSelectorDialog.TAG) as? DialogFragment
-            open?.dialog?.takeIf { it.isShowing }?.let { result = use(it) }
-        }
-        return result != false
-    }
-
     private fun resumed(): Activity? {
         var activity: Activity? = null
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
@@ -214,7 +204,7 @@ class ResultScreenTest {
     }
 
     private fun waitFor(what: String, condition: () -> Boolean) {
-        val deadline = System.nanoTime() + 45_000_000_000L
+        val deadline = System.nanoTime() + WAIT_MILLIS * 1_000_000
         while (!condition()) {
             assertTrue("No ha aparecido $what", System.nanoTime() < deadline)
             Thread.sleep(100)
@@ -222,7 +212,7 @@ class ResultScreenTest {
     }
 
     private fun ActivityScenario<AnalysisResultActivity>.awaitTitle(title: String) {
-        val deadline = System.nanoTime() + 45_000_000_000L
+        val deadline = System.nanoTime() + WAIT_MILLIS * 1_000_000
         var seen = ""
         while (true) {
             onActivity { if (it.findViewById<View>(R.id.changeTitle).isShown) seen = it.text(R.id.changeTitle) }
@@ -245,4 +235,6 @@ class ResultScreenTest {
         }
         return collect(findViewById(R.id.mainContent))
     }
+
+    private companion object { const val WAIT_MILLIS = 45_000L }
 }
