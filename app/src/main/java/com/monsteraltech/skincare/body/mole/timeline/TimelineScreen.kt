@@ -63,11 +63,11 @@ import com.monsteraltech.skincare.body.map.LocalBodyMapColors
 import com.monsteraltech.skincare.body.map.MapType
 import com.monsteraltech.skincare.body.map.BodyMapTheme
 import com.monsteraltech.skincare.body.map.MolePhoto
-import com.monsteraltech.skincare.body.map.regionName
 import com.monsteraltech.skincare.body.mole.AnalysisHistoryViewModel.UiState
 import com.monsteraltech.skincare.body.mole.domain.model.MoleListEntry
 import com.monsteraltech.skincare.body.mole.photoDate
 import com.monsteraltech.skincare.body.placement.placeName
+import com.monsteraltech.skincare.body.presentation.regionName
 import java.time.Instant
 import java.time.ZoneId
 

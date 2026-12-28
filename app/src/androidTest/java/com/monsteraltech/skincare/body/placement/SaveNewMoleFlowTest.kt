@@ -79,6 +79,7 @@ class SaveNewMoleFlowTest {
         waitFor("la zona del lunar") { resumed() is BodyPartActivity }
         val mole = savedMole()!!
         assertEquals(BodyRegionId.TORSO.value, mole.bodyRegionId)
+        assertEquals("Torso", mole.bodyPart)
         // Se sabe por qué lado se hizo la foto, pero sin marcar no se guarda ningún sitio.
         assertEquals(BodySide.UNSPECIFIED.value, mole.bodySide)
         assertNull(mole.bodyPointX)
@@ -113,11 +114,14 @@ class SaveNewMoleFlowTest {
             val save = resumed()?.findViewById<View>(R.id.saveButton)
             save != null && save.isEnabled && save.isShown
         }
+        var zone: CharSequence? = null
         instrumentation.runOnMainSync {
             val screen = resumed()!!
+            zone = screen.findViewById<TextView>(R.id.bodyPartTextView).text
             screen.findViewById<TextView>(R.id.titleEditText).text = title
             screen.findViewById<View>(R.id.saveButton).performClick()
         }
+        assertEquals(if (side == BodySide.BACK) "Espalda" else "Torso", zone.toString())
         waitFor("el paso de marcarlo") { resumed() is BodyPlacementActivity }
         waitFor("el lunar en el paso de marcarlo") {
             compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text)).fetchSemanticsNodes(atLeastOneRootRequired = false).any { node ->

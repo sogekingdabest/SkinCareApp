@@ -73,7 +73,7 @@ class BodyPointPersistenceTest {
         assertEquals(before.copy(bodySide = "front", bodyPointX = 0.52, bodyPointY = 0.31), dao.getMole("owner", "m"))
         store.append("owner", "m", analysis("second"))
         assertEquals(point, mapper.toModel(dao.getMole("owner", "m")!!).bodyPoint)
-        val reader = LocalMoleReadRepository(db, privateImageStore(context), Dispatchers.IO)
+        val reader = LocalMoleReadRepository(context, db, privateImageStore(context), Dispatchers.IO)
         assertEquals(point, reader.observeMoles("owner", MoleListQuery(), 10).first().items.single().bodyPoint)
         store.place("owner", "m", null, BodyRegionId.TORSO)
         val removed = dao.getMole("owner", "m")!!

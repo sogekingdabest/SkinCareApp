@@ -8,6 +8,8 @@ import java.time.Instant
 import com.monsteraltech.skincare.account.AccountSettings
 import com.monsteraltech.skincare.backup.BackupPayload
 import com.monsteraltech.skincare.backup.BackupRecordRestorer
+import com.monsteraltech.skincare.body.domain.BodyRegionId
+import com.monsteraltech.skincare.body.domain.BodySide
 import com.monsteraltech.skincare.body.mole.data.local.*
 import com.monsteraltech.skincare.body.mole.data.repository.LocalMoleReadRepository
 import com.monsteraltech.skincare.body.mole.domain.model.*
@@ -43,7 +45,7 @@ class ReactiveMoleReadsTest {
         database = Room.inMemoryDatabaseBuilder(context, SkinCareDatabase::class.java).build()
         root = Files.createTempDirectory(context.cacheDir.toPath(), "reactive_reads_").toFile()
         images = FilePrivateImageStore(File(root, "private"), File(root, "legacy"), File(root, "cache"))
-        reader = LocalMoleReadRepository(database, images, Dispatchers.IO)
+        reader = LocalMoleReadRepository(context, database, images, Dispatchers.IO)
         observations = LocalObservationStore(database)
     }
     @After fun close() {
@@ -77,6 +79,22 @@ class ReactiveMoleReadsTest {
         assertEquals(listOf("m070"), searched.items.map { it.id })
         assertEquals(1, searched.matchingCount)
         assertEquals(71, database.moleDao().getAllMoles("fixture").size)
+    }
+
+    @Test fun theSelectorFindsAMoleByTheZoneItShows() = runBlocking {
+        suspend fun add(id: String, region: BodyRegionId, side: BodySide, saved: String) = database.moleDao().insertMole(
+            mapper.toEntity(MoleData(id = id, userId = "fixture", title = id, bodyPart = saved, bodyRegionId = region, bodySide = side)))
+        add("ombligo", BodyRegionId.TORSO, BodySide.FRONT, "Torso")
+        add("escápula", BodyRegionId.TORSO, BodySide.BACK, "Torso")
+        // Antiguos, sin zona al guardarlos: uno la recibió después, al marcarlo en el cuerpo.
+        add("lumbar", BodyRegionId.TORSO, BodySide.BACK, "")
+        add("olvidado", BodyRegionId.UNKNOWN, BodySide.UNSPECIFIED, "")
+        suspend fun found(text: String) =
+            reader.observeMoles("fixture", MoleListQuery(text, selector = true), 50).first().items.map { it.id }.toSet()
+        assertEquals(setOf("escápula", "lumbar"), found("espalda"))
+        // Quien los guardó en «Torso» los sigue encontrando así.
+        assertEquals(setOf("ombligo", "escápula"), found("torso"))
+        assertEquals(setOf("olvidado"), found("zona"))
     }
 
     @Test fun aSameCountMetadataUpdateRefreshesTheActiveListWithoutResubscription() = runBlocking {

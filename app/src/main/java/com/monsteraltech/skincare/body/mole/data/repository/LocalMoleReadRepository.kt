@@ -1,5 +1,6 @@
 package com.monsteraltech.skincare.body.mole.data.repository
 
+import android.content.Context
 import com.monsteraltech.skincare.analysis.Consultation
 import com.monsteraltech.skincare.body.domain.BodyRegionId
 import com.monsteraltech.skincare.body.domain.BodySide
@@ -11,8 +12,10 @@ import com.monsteraltech.skincare.body.mole.data.local.SkinCareDatabase
 import com.monsteraltech.skincare.body.mole.domain.model.*
 import com.monsteraltech.skincare.body.mole.domain.repository.AnalysisHistoryPage
 import com.monsteraltech.skincare.body.mole.domain.repository.MoleReadRepository
+import com.monsteraltech.skincare.body.presentation.BodyRegions
 import com.monsteraltech.skincare.data.image.PrivateImageStore
 import com.monsteraltech.skincare.di.IoDispatcher
+import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineDispatcher
@@ -22,6 +25,7 @@ import kotlinx.coroutines.flow.*
 
 @Singleton
 class LocalMoleReadRepository @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val database: SkinCareDatabase,
     private val images: PrivateImageStore,
     @IoDispatcher private val dispatcher: CoroutineDispatcher
@@ -33,7 +37,7 @@ class LocalMoleReadRepository @Inject constructor(
         val consultations = dao.observeAdviceSources(ownerId).map { pendingConsultations(it) }.distinctUntilChanged()
         emitAll(combine(dao.observeMoleList(ownerId, query.bodyRegionId?.value), consultations) { entries, pending ->
             // Search all lightweight metadata before limiting visible rows, preserving Unicode/date matching.
-            val matched = entries.filter { MoleListSearch.matches(it, query) }
+            val matched = entries.filter { MoleListSearch.matches(it, query, ::zoneName) }
             val visible = matched.take(limit)
             visible.forEach { currentCoroutineContext().ensureActive(); images.migrateLegacy(it.imageReference) }
             MoleListPage(visible, matched.size, entries.size, pending)
@@ -56,6 +60,8 @@ class LocalMoleReadRepository @Inject constructor(
             AnalysisHistoryPage(mole.toListEntry(), visible, rows.size, Consultation.of(analyses))
         }.distinctUntilChanged())
     }.flowOn(dispatcher)
+
+    private fun zoneName(mole: MoleListEntry) = BodyRegions.label(context, mole.bodyRegionId, mole.bodySide, mole.bodyPart)
 
     private fun pendingConsultations(photos: List<AdviceSource>): Map<String, Consultation> =
         photos.groupBy({ it.moleId }, mapper::toModel)

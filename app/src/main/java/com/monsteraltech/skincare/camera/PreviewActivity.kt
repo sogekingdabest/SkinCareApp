@@ -29,8 +29,8 @@ import com.monsteraltech.skincare.R
 import com.monsteraltech.skincare.analysis.AnalysisResultActivity
 import com.monsteraltech.skincare.analysis.comparison.CapturedPhotoCheck
 import com.monsteraltech.skincare.body.domain.BodyRegionId
-import com.monsteraltech.skincare.body.map.regionName
 import com.monsteraltech.skincare.body.mole.util.ImageLoadingUtil
+import com.monsteraltech.skincare.body.presentation.regionName
 import com.monsteraltech.skincare.databinding.ActivityPreviewBinding
 import com.monsteraltech.skincare.utils.UIUtils
 import java.io.File

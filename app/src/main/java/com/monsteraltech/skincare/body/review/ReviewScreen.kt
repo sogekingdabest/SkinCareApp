@@ -67,9 +67,9 @@ import com.monsteraltech.skincare.body.map.drawMoon
 import com.monsteraltech.skincare.body.map.lastPhoto
 import com.monsteraltech.skincare.body.map.moleName
 import com.monsteraltech.skincare.body.map.moleNames
-import com.monsteraltech.skincare.body.map.regionName
 import com.monsteraltech.skincare.body.mole.domain.model.MoleListEntry
 import com.monsteraltech.skincare.body.placement.placeName
+import com.monsteraltech.skincare.body.presentation.regionName
 import com.monsteraltech.skincare.body.review.ReviewViewModel.UiState
 import kotlinx.coroutines.delay
 

@@ -74,6 +74,7 @@ import com.monsteraltech.skincare.R
 import com.monsteraltech.skincare.body.domain.BodyRegionId
 import com.monsteraltech.skincare.body.domain.BodySide
 import com.monsteraltech.skincare.body.map.BodyMapViewModel.UiState
+import com.monsteraltech.skincare.body.presentation.regionName
 import java.util.Locale
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay

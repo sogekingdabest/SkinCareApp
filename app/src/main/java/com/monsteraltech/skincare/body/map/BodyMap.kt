@@ -61,7 +61,7 @@ import androidx.compose.ui.unit.dp
 import com.monsteraltech.skincare.R
 import com.monsteraltech.skincare.body.domain.BodyRegionId
 import com.monsteraltech.skincare.body.domain.BodySide
-import com.monsteraltech.skincare.body.presentation.BodyRegions
+import com.monsteraltech.skincare.body.presentation.regionName
 import kotlin.math.max
 import kotlin.math.min
 
@@ -380,11 +380,6 @@ internal fun ZoneCounts(zone: ZoneSummary, color: Color, dueColor: Color) {
         )
     }
 }
-
-/** El torso visto por detrás es la espalda; las demás zonas se llaman igual por los dos lados. */
-internal fun regionName(region: BodyRegionId, side: BodySide): Int =
-    if (region == BodyRegionId.TORSO && side == BodySide.BACK) R.string.map_back_zone
-    else BodyRegions.item(region)?.nameRes ?: R.string.map_unassigned_zone
 
 internal fun figureName(side: BodySide): Int =
     if (side == BodySide.BACK) R.string.map_figure_back else R.string.map_figure_front

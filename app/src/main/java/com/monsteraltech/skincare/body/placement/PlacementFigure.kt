@@ -51,7 +51,7 @@ import com.monsteraltech.skincare.body.map.LocalBodyMapColors
 import com.monsteraltech.skincare.body.map.drawBody
 import com.monsteraltech.skincare.body.map.drawTopFade
 import com.monsteraltech.skincare.body.map.figureName
-import com.monsteraltech.skincare.body.map.regionName
+import com.monsteraltech.skincare.body.presentation.regionName
 
 /** Más cerca que en el mapa: aquí hace falta puntería. */
 private const val MAX_SCALE = 2.6f

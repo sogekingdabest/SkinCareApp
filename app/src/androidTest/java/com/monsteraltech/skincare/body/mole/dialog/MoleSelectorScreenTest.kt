@@ -28,6 +28,7 @@ import com.monsteraltech.skincare.analysis.Advice
 import com.monsteraltech.skincare.analysis.Consultation
 import com.monsteraltech.skincare.analysis.NextStep
 import com.monsteraltech.skincare.body.domain.BodyRegionId
+import com.monsteraltech.skincare.body.domain.BodySide
 import com.monsteraltech.skincare.body.mole.MoleListViewModel.UiState
 import com.monsteraltech.skincare.body.mole.domain.model.MoleListEntry
 import com.monsteraltech.skincare.body.mole.domain.model.MoleListPage
@@ -54,6 +55,17 @@ class MoleSelectorScreenTest {
         compose.onNodeWithText("Guardar como nuevo lunar").performClick()
         compose.onNodeWithContentDescription("Cancelar").performClick()
         assertEquals(listOf("choose:", "choose:Sien", "new", "leave"), calls)
+    }
+
+    @Test fun eachZoneIsCalledAsInTheBodyMap() {
+        val old = MoleListEntry("Antiguo", "Antiguo", "", "Hombro", "", "", "", 1, 0, null)
+        show(ready(mole("Ombligo", BodyRegionId.TORSO), mole("Escápula", BodyRegionId.TORSO, side = BodySide.BACK),
+            mole("Sin situar", BodyRegionId.UNKNOWN), old))
+        row("Ombligo").assertTextContains("Torso")
+        row("Escápula").assertTextContains("Espalda")
+        row("Sin situar").assertTextContains("Sin zona")
+        // Lo que se escribió al guardarlo dice más que «Sin zona».
+        row("Antiguo").assertTextContains("Hombro")
     }
 
     @Test fun withLargeTextOnASmallPhoneAWholeMoleFitsAndNothingIsLost() {
@@ -125,6 +137,7 @@ class MoleSelectorScreenTest {
         Consultation("foto", Instant.EPOCH, Advice(NextStep.CONSULT_SOON), null, listOf("foto"))
     }), query)
 
-    private fun mole(title: String, region: BodyRegionId = BodyRegionId.LEFT_ARM, photos: Int = 1, note: String = "") = MoleListEntry(
-        title, title, note, "", "", "", "", photos, 0, Instant.parse("2026-12-26T12:00:00Z").toEpochMilli(), region)
+    private fun mole(title: String, region: BodyRegionId = BodyRegionId.LEFT_ARM, photos: Int = 1, note: String = "",
+        side: BodySide = BodySide.UNSPECIFIED) = MoleListEntry(
+        title, title, note, "", "", "", "", photos, 0, Instant.parse("2026-12-26T12:00:00Z").toEpochMilli(), region, side)
 }
