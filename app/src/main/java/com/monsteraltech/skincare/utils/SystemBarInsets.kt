@@ -33,7 +33,6 @@ data class InsetEdges(
         val NONE = InsetEdges()
         val ALL = InsetEdges(left = true, top = true, right = true, bottom = true)
         val HORIZONTAL = InsetEdges(left = true, right = true)
-        val TOP_AND_HORIZONTAL = InsetEdges(left = true, top = true, right = true)
     }
 }
 
