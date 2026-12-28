@@ -194,7 +194,7 @@ private fun MoleRow(mole: MoleListEntry, consultationPending: Boolean, actions: 
             Text(moleTitle(mole.title), color = colors.panelInk, style = MapType.rowTitle, maxLines = 3, overflow = TextOverflow.Ellipsis)
             if (consultationPending) ConsultLine()
             // La misma palabra que encuentra el buscador.
-            Text(BodyRegions.label(LocalContext.current, mole.bodyRegionId, mole.bodyPart), color = colors.panelInk, style = MapType.body)
+            Text(BodyRegions.label(LocalContext.current, mole.bodyRegionId, mole.bodySide, mole.bodyPart), color = colors.panelInk, style = MapType.body)
             Text(photos(mole), color = colors.panelSoft, style = MapType.body)
             if (mole.description.isNotBlank()) Text(
                 mole.description, color = colors.panelSoft, style = MapType.body, maxLines = 2, overflow = TextOverflow.Ellipsis,

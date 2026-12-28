@@ -58,7 +58,7 @@ class ReactiveListsUiTest {
         val consultation = Consultation("photo", Instant.EPOCH, Advice(NextStep.CONSULT_SOON), null, listOf("photo"))
         val history = MutableStateFlow(AnalysisHistoryPage(entry("m"), (1..60).map { AnalysisData(id = "a$it", moleId = "m") }, 60))
         override fun observeMoles(ownerId: String, query: MoleListQuery, limit: Int) = entries.map {
-            val matched = it.filter { row -> MoleListSearch.matches(row, query) }
+            val matched = it.filter { row -> MoleListSearch.matches(row, query) { "" } }
             MoleListPage(matched.take(limit), matched.size, it.size, mapOf("m2" to consultation))
         }
         override fun observeHistory(ownerId: String, moleId: String, limit: Int) = history.map { it.copy(analyses = it.analyses.take(limit)) }

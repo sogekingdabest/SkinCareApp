@@ -5,6 +5,7 @@ import com.monsteraltech.skincare.body.domain.BodySide
 import com.monsteraltech.skincare.body.placement.BodyPlacementActivity
 import com.monsteraltech.skincare.body.presentation.BodyRegionContract
 import com.monsteraltech.skincare.body.presentation.BodyRegions
+import com.monsteraltech.skincare.body.presentation.regionName
 import com.monsteraltech.skincare.body.review.ReviewActivity
 import android.content.Intent
 import android.content.res.ColorStateList
@@ -359,7 +360,9 @@ class AnalysisResultActivity : AppCompatActivity() {
         if (region != null) {
             selectedBodyPart = getString(region.nameRes)
             bodyPartColorCode = region.legacyColor
-            binding.bodyPartTextView.text = selectedBodyPart
+            // Se guarda el nombre de la zona, pero se lee el del lado que se fotografía: «Espalda».
+            val side = viewModel.targetMole.value?.bodySide ?: CaptureArgs.readSide(intent)
+            binding.bodyPartTextView.setText(regionName(region.id, side))
             binding.bodyPartTextView.visibility = View.VISIBLE
             binding.bodyPartInputLayout.visibility = View.GONE
         } else {

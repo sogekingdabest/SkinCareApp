@@ -561,7 +561,6 @@
     <string name="body_region_left_arm">Brazo izquierdo</string>
     <string name="body_region_right_leg">Pierna derecha</string>
     <string name="body_region_left_leg">Pierna izquierda</string>
-    <string name="body_region_unknown">Parte desconocida</string>
     <string name="body_region_prompt">Seleccionar parte del cuerpo</string>
 
     <!-- Resultado del análisis: primero el cambio y qué hacer; las cifras, plegadas -->

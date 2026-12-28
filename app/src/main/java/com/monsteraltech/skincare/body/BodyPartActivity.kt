@@ -1,8 +1,9 @@
 package com.monsteraltech.skincare.body
 import androidx.activity.enableEdgeToEdge
 import com.monsteraltech.skincare.body.domain.BodyRegionId
-import com.monsteraltech.skincare.body.presentation.BodyRegions
+import com.monsteraltech.skincare.body.domain.BodySide
 import com.monsteraltech.skincare.body.presentation.BodyRegionContract
+import com.monsteraltech.skincare.body.presentation.regionName
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -75,7 +76,7 @@ class BodyPartActivity : AppCompatActivity() {
         enableEdgeToEdge()
         setContentView(R.layout.activity_body)
         bodyRegionId = BodyRegionContract.read(intent, "COLOR_VALUE") ?: BodyRegionId.UNKNOWN
-        bodyPart = BodyRegions.label(this, bodyRegionId)
+        bodyPart = getString(regionName(bodyRegionId, BodySide.UNSPECIFIED))
         initializeViews()
         applyWindowInsets()
         setupToolbar()

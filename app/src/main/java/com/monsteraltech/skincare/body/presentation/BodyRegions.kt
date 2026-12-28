@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.annotation.StringRes
 import com.monsteraltech.skincare.R
 import com.monsteraltech.skincare.body.domain.BodyRegionId
+import com.monsteraltech.skincare.body.domain.BodySide
 import java.util.Locale
 
 /** Names and legacy colors belong to presentation; neither is a persisted identifier. */
@@ -20,7 +21,14 @@ object BodyRegions {
         Item(BodyRegionId.LEFT_LEG, R.string.body_region_left_leg, 0xFFED00FF.toInt())
     )
     fun item(id: BodyRegionId?): Item? = selectable.firstOrNull { it.id == id }
-    fun label(context: Context, id: BodyRegionId?, legacyLabel: String = ""): String = item(id)?.let {
-        context.getString(it.nameRes)
-    } ?: legacyLabel.ifBlank { context.getString(R.string.body_region_unknown) }
+
+    /** Un lunar antiguo sin zona conserva el sitio que se escribió al guardarlo. */
+    fun label(context: Context, id: BodyRegionId, side: BodySide, legacyLabel: String): String =
+        if (item(id) == null && legacyLabel.isNotBlank()) legacyLabel else context.getString(regionName(id, side))
 }
+
+/** El torso visto por detrás es la espalda; las demás zonas se llaman igual por los dos lados. */
+@StringRes
+internal fun regionName(region: BodyRegionId, side: BodySide): Int =
+    if (region == BodyRegionId.TORSO && side == BodySide.BACK) R.string.map_back_zone
+    else BodyRegions.item(region)?.nameRes ?: R.string.map_unassigned_zone

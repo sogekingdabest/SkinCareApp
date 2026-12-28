@@ -54,6 +54,7 @@ import com.monsteraltech.skincare.R
 import com.monsteraltech.skincare.body.domain.BodyRegionId
 import com.monsteraltech.skincare.body.domain.BodySide
 import com.monsteraltech.skincare.body.mole.util.ImageLoadingUtil
+import com.monsteraltech.skincare.body.presentation.regionName
 
 /** A partir de este número de lunares, desplazarse por la hoja cuesta más que buscar. */
 private const val SEARCH_FROM = 8
