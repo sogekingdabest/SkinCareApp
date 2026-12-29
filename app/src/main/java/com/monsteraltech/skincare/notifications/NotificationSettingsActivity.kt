@@ -13,6 +13,7 @@ import androidx.activity.viewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.monsteraltech.skincare.R
+import com.monsteraltech.skincare.account.DEFAULT_REVIEW_DAYS
 import com.monsteraltech.skincare.databinding.ActivityNotificationSettingsBinding
 import com.monsteraltech.skincare.utils.InsetEdges
 import com.monsteraltech.skincare.utils.UIUtils
@@ -205,7 +206,7 @@ class NotificationSettingsActivity : AppCompatActivity() {
         val frequencies =
                 arrayOf("1 día", "3 días", "7 días", "14 días", "30 días", "60 días", "90 días")
         val values = arrayOf(1, 3, 7, 14, 30, 60, 90)
-        val currentIndex = values.indexOf(currentFrequency).takeIf { it >= 0 } ?: 2
+        val currentIndex = values.indexOf(currentFrequency).takeIf { it >= 0 } ?: values.indexOf(DEFAULT_REVIEW_DAYS)
         AlertDialog.Builder(this)
                 .setTitle(title)
                 .setSingleChoiceItems(frequencies, currentIndex) { dialog, which ->

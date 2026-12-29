@@ -18,6 +18,7 @@ data class AccountSettingsPatch(
         moleCheckupsEnabled = moleCheckupsEnabled ?: settings.moleCheckupsEnabled,
         moleCheckupTime = moleCheckupTime ?: settings.moleCheckupTime,
         moleCheckupFrequency = moleCheckupFrequency ?: settings.moleCheckupFrequency,
+        moleCheckupFrequencyChosen = moleCheckupFrequency != null || settings.moleCheckupFrequencyChosen,
         notificationVibration = notificationVibration ?: settings.notificationVibration,
         notificationSound = notificationSound ?: settings.notificationSound,
         analysisProfile = analysisProfile ?: settings.analysisProfile

@@ -75,6 +75,30 @@ class LocalAccountSettingsTest {
         } finally { remove(legacy, corrupt) }
     }
 
+    @Test fun theFormerWeeklyDefaultBecomesMonthlyUnlessSomeoneWantsIt() = runBlocking {
+        val untouched = "settings-untouched-${UUID.randomUUID()}"
+        val reminded = "settings-reminded-${UUID.randomUUID()}"
+        fun stored(checkups: Boolean) = """{"userId":"x","notificationsEnabled":true,"darkModeEnabled":true,"language":"es",
+            "moleCheckupsEnabled":$checkups,"moleCheckupTime":"16:00","moleCheckupFrequency":7,"notificationVibration":true,
+            "notificationSound":true,"autoBackup":false}"""
+        val repository = LocalAccountSettingsRepository(context, Dispatchers.IO)
+        try {
+            withContext(Dispatchers.IO) {
+                assertTrue(preferences.edit().putString("account_settings_$untouched", stored(false))
+                    .putString("account_settings_$reminded", stored(true)).commit())
+            }
+            val monthly = repository.getUserSettings(untouched)
+            assertEquals(30, monthly.moleCheckupFrequency)
+            assertTrue(monthly.darkModeEnabled)
+            assertEquals(7, repository.getUserSettings(reminded).moleCheckupFrequency)
+
+            assertNotNull(repository.applyPatch(AccountSettingsPatch(moleCheckupsEnabled = false), reminded))
+            assertEquals(7, repository.getUserSettings(reminded).moleCheckupFrequency)
+            assertNotNull(repository.applyPatch(AccountSettingsPatch(moleCheckupFrequency = 7), untouched))
+            assertEquals(7, repository.getUserSettings(untouched).moleCheckupFrequency)
+        } finally { remove(untouched, reminded) }
+    }
+
     @Test fun concurrentFieldPatchesNeverOverwriteChangesFromTheOtherScreen() = runBlocking {
         val owner = "settings-race-${UUID.randomUUID()}"
         val repository = LocalAccountSettingsRepository(context, Dispatchers.IO)
