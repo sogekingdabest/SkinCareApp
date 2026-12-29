@@ -170,7 +170,7 @@
                                 android:id="@+id/tv_mole_frequency"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="7 días"
+                                android:text="30 días"
                                 android:textAppearance="?attr/textAppearanceBodyMedium"
                                 android:textColor="?attr/colorPrimary" />
 

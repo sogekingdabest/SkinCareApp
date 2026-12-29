@@ -1,9 +1,10 @@
 package com.monsteraltech.skincare.notifications
 import com.monsteraltech.skincare.account.AccountSettings
+import com.monsteraltech.skincare.account.DEFAULT_REVIEW_DAYS
 data class NotificationSettings(
     val moleCheckups: Boolean = false,
     val moleCheckupTime: String = "16:00",
-    val moleCheckupFrequency: Int = 7,
+    val moleCheckupFrequency: Int = DEFAULT_REVIEW_DAYS,
     val vibration: Boolean = true,
     val sound: Boolean = true
 )

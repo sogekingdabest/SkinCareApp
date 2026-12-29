@@ -6,6 +6,7 @@ import com.google.gson.Gson
 import com.monsteraltech.skincare.account.AccountSettings
 import com.monsteraltech.skincare.account.AccountSettingsPatch
 import com.monsteraltech.skincare.account.AccountSettingsRepository
+import com.monsteraltech.skincare.account.withCurrentReviewDefault
 import com.monsteraltech.skincare.di.IoDispatcher
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -71,6 +72,7 @@ class LocalAccountSettingsRepository @Inject constructor(
         return runCatching {
             gson.fromJson(json, AccountSettings::class.java)
                 .copy(userId = userId, autoBackup = false)
+                .withCurrentReviewDefault()
         }.getOrElse {
             Log.w(TAG, "Configuración local inválida; se usarán valores por defecto", it)
             AccountSettings(userId = userId, autoBackup = false)
