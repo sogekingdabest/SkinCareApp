@@ -26,6 +26,23 @@ function Get-JdkProblem([string] $Path) {
     return $null
 }
 
+function Get-GradleUserHome {
+    # Todos los worktrees comparten la caché de Gradle del checkout principal: cada copia
+    # ocupa varios GB. Las compilaciones (app/build) siguen siendo de cada worktree.
+    # Sin git, o fuera de un clon normal, se usa la carpeta del propio proyecto.
+    $ErrorActionPreference = 'Continue'
+    if (Get-Command git -ErrorAction SilentlyContinue) {
+        $commonDir = [string] (& git -C $projectRoot rev-parse --path-format=absolute --git-common-dir 2>$null)
+        if ($LASTEXITCODE -eq 0 -and $commonDir -and (Split-Path -Leaf $commonDir) -eq '.git') {
+            $mainRoot = Split-Path -Parent $commonDir
+            if (Test-Path -LiteralPath (Join-Path $mainRoot 'gradlew.bat') -PathType Leaf) {
+                return Join-Path $mainRoot '.gradle-user-home'
+            }
+        }
+    }
+    return Join-Path $projectRoot '.gradle-user-home'
+}
+
 if ($JavaHome) {
     $problem = Get-JdkProblem $JavaHome
     if ($problem) { throw "JavaHome no sirve como JDK ($problem): $JavaHome" }
@@ -72,9 +89,10 @@ if ($IncludeRelease) { $gradleArguments += ':app:assembleRelease' }
 Push-Location -LiteralPath $projectRoot
 try {
     $env:JAVA_HOME = $JavaHome
-    $env:GRADLE_USER_HOME = Join-Path $projectRoot '.gradle-user-home'
+    $env:GRADLE_USER_HOME = Get-GradleUserHome
     $env:ANDROID_USER_HOME = Join-Path $projectRoot '.android-user-home'
     Write-Host "JDK: $JavaHome"
+    Write-Host "Gradle: $env:GRADLE_USER_HOME"
     & (Join-Path $projectRoot 'gradlew.bat') @gradleArguments
     if ($LASTEXITCODE -ne 0) {
         throw "La verificación de Android falló (Gradle: $LASTEXITCODE)."
